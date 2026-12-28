@@ -24,8 +24,67 @@ import {
   Umbrella
 } from 'lucide-react';
 
-const GATURA_LAT = -0.859845;
-const GATURA_LON = 36.860207;
+const GATURA_SEARCH_TERM = 'Gatura';
+const GATURA_COUNTRY_CODE = 'KE';
+
+type GeocodedLocation = {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  elevation?: number;
+  timezone?: string;
+  country?: string;
+  country_code?: string;
+  admin1?: string;
+  admin2?: string;
+  admin3?: string;
+  admin4?: string;
+  feature_code?: string;
+  displayName: string;
+};
+
+interface GeocodingResponse {
+  results?: Array<Omit<GeocodedLocation, 'displayName'>>;
+}
+
+const selectGaturaLocation = (results: GeocodingResponse['results']): GeocodedLocation => {
+  const candidates = (results ?? []).filter((item) =>
+    item.country_code?.toUpperCase() === GATURA_COUNTRY_CODE &&
+    Number.isFinite(item.latitude) &&
+    Number.isFinite(item.longitude)
+  );
+
+  if (candidates.length === 0) {
+    throw new Error('Gatura could not be found in the Open-Meteo location search.');
+  }
+
+  // Prefer the actual Gatura populated place in Murang’a/Gatanga over similarly
+  // named administrative areas or places in other countries.
+  const rank = (item: NonNullable<GeocodingResponse['results']>[number]): number => {
+    const name = item.name.trim().toLowerCase();
+    const adminText = [item.admin1, item.admin2, item.admin3, item.admin4]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    let score = 0;
+
+    if (name === 'gatura') score += 100;
+    else if (name.startsWith('gatura')) score += 70;
+    if (adminText.includes('murang')) score += 35;
+    if (adminText.includes('gatanga')) score += 25;
+    if (item.feature_code?.startsWith('PPL')) score += 20;
+    return score;
+  };
+
+  const best = [...candidates].sort((a, b) => rank(b) - rank(a))[0];
+  const adminAreas = [best.admin2, best.admin1]
+    .filter((value): value is string => Boolean(value))
+    .filter((value, index, values) => values.findIndex((other) => other.toLowerCase() === value.toLowerCase()) === index);
+  const displayName = [best.name, ...adminAreas, best.country ?? 'Kenya'].join(', ');
+
+  return { ...best, displayName };
+};
 
 const glassPanel =
   'bg-white/75 dark:bg-slate-800/60 backdrop-blur-2xl backdrop-saturate-150 border border-slate-200 dark:border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.6),0_8px_24px_-6px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_8px_24px_-6px_rgba(0,0,0,0.45)]';
@@ -245,13 +304,69 @@ const STARS = [
 
 export const WeatherLocation: React.FC = () => {
   // No synthetic/default readings: values appear only after the API returns valid data.
+  const [location, setLocation] = useState<GeocodedLocation | null>(null);
+  const [loadingLocation, setLoadingLocation] = useState(true);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
   const [loadingWeather, setLoadingWeather] = useState(true);
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [clock, setClock] = useState(() => getGaturaClock());
   const requestRef = useRef<AbortController | null>(null);
+  const locationRequestRef = useRef<AbortController | null>(null);
+
+  // Resolve the place name first. The returned coordinates are then reused by
+  // the forecast and map, rather than maintaining a manually entered pin.
+  const resolveGaturaLocation = useCallback(async () => {
+    locationRequestRef.current?.abort();
+    const controller = new AbortController();
+    locationRequestRef.current = controller;
+    setLoadingLocation(true);
+
+    try {
+      const params = new URLSearchParams({
+        name: GATURA_SEARCH_TERM,
+        count: '20',
+        language: 'en',
+        countryCode: GATURA_COUNTRY_CODE,
+      });
+      const response = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`,
+        { signal: controller.signal, cache: 'no-store' }
+      );
+      if (!response.ok) throw new Error(`Location search returned HTTP ${response.status}`);
+
+      const data = (await response.json()) as GeocodingResponse;
+      const match = selectGaturaLocation(data.results);
+      if (controller.signal.aborted || locationRequestRef.current !== controller) return;
+
+      setLocation(match);
+      setLocationError(null);
+    } catch (error) {
+      if (controller.signal.aborted || locationRequestRef.current !== controller) return;
+      setLocationError(
+        error instanceof Error && error.message.includes('HTTP')
+          ? error.message
+          : 'Gatura could not be found. Please check the connection and try again.'
+      );
+      setLoadingWeather(false);
+    } finally {
+      if (locationRequestRef.current === controller) {
+        locationRequestRef.current = null;
+        setLoadingLocation(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void resolveGaturaLocation();
+    return () => {
+      locationRequestRef.current?.abort();
+      locationRequestRef.current = null;
+    };
+  }, [resolveGaturaLocation]);
 
   const fetchGaturaWeather = useCallback(async () => {
+    if (!location) return;
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -259,9 +374,9 @@ export const WeatherLocation: React.FC = () => {
 
     try {
       const params = new URLSearchParams({
-        latitude: String(GATURA_LAT),
-        longitude: String(GATURA_LON),
-        timezone: 'Africa/Nairobi',
+        latitude: String(location.latitude),
+        longitude: String(location.longitude),
+        timezone: location.timezone || 'Africa/Nairobi',
         forecast_days: '2',
         temperature_unit: 'celsius',
         wind_speed_unit: 'kmh',
@@ -417,21 +532,25 @@ export const WeatherLocation: React.FC = () => {
         setLoadingWeather(false);
       }
     }
-  }, []);
+  }, [location]);
 
   useEffect(() => {
-    void fetchGaturaWeather();
-    // The API's current conditions are model-based and refreshed on a 15-minute cycle.
-    const weatherTimer = window.setInterval(() => void fetchGaturaWeather(), 15 * 60 * 1000);
-    const clockTimer = window.setInterval(() => setClock(getGaturaClock()), 30 * 1000);
+    if (!location) return;
 
+    void fetchGaturaWeather();
+    // Refresh the forecast for the resolved Gatura location every 15 minutes.
+    const weatherTimer = window.setInterval(() => void fetchGaturaWeather(), 15 * 60 * 1000);
     return () => {
       window.clearInterval(weatherTimer);
-      window.clearInterval(clockTimer);
       requestRef.current?.abort();
       requestRef.current = null;
     };
-  }, [fetchGaturaWeather]);
+  }, [fetchGaturaWeather, location]);
+
+  useEffect(() => {
+    const clockTimer = window.setInterval(() => setClock(getGaturaClock()), 30 * 1000);
+    return () => window.clearInterval(clockTimer);
+  }, []);
 
   const scene = useMemo(() => {
     const code = weather?.weatherCode;
@@ -528,7 +647,7 @@ export const WeatherLocation: React.FC = () => {
           </h2>
           <span className="section-rule" aria-hidden="true" />
           <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg font-light">
-            Located in Gatura, Murang&apos;a County. View the campus location, travel directions and a forecast for the surrounding area. Weather values are model estimates for these coordinates, not readings from an on-campus weather station.
+            Located in Gatura, Murang&apos;a County. View the campus location, travel directions and a forecast for the surrounding area. Weather values are model estimates for the Gatura location returned by the place-name search, not readings from an on-campus weather station.
           </p>
         </div>
 
@@ -688,20 +807,23 @@ export const WeatherLocation: React.FC = () => {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">
-                        {weather ? 'Current Model Estimate' : 'Local Weather Forecast'}
+                        {weather ? 'Current Model Estimate' : loadingLocation ? 'Searching for Gatura' : 'Local Weather Forecast'}
                         {clock ? ` · ${clock} EAT` : ''}
                       </p>
                       <h3 className="text-base sm:text-lg font-bold tracking-tight text-white drop-shadow-sm">
-                        Gatura, Gatanga Sub-County
+                        {location?.displayName ?? 'Gatura, Kenya'}
                       </h3>
                     </div>
 
                     <button
                       type="button"
-                      onClick={fetchGaturaWeather}
-                      disabled={loadingWeather}
-                      aria-label="Refresh weather forecast"
-                      title="Refresh weather forecast"
+                      onClick={() => {
+                        if (location) void fetchGaturaWeather();
+                        else void resolveGaturaLocation();
+                      }}
+                      disabled={loadingWeather || loadingLocation}
+                      aria-label={location ? 'Refresh weather forecast' : 'Search for Gatura again'}
+                      title={location ? 'Refresh weather forecast' : 'Search for Gatura again'}
                       className="h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-colors shrink-0"
                     >
                       <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
@@ -718,7 +840,7 @@ export const WeatherLocation: React.FC = () => {
                         </span>
                       </div>
                       <p className="mt-2 text-sm font-medium text-white/95 flex flex-wrap items-center gap-x-2">
-                        <span>{weather?.condition ?? (loadingWeather ? 'Loading forecast…' : 'Forecast unavailable')}</span>
+                        <span>{weather?.condition ?? (loadingLocation ? 'Finding Gatura…' : locationError ? 'Location unavailable' : loadingWeather ? 'Loading forecast…' : 'Forecast unavailable')}</span>
                         {weather?.feelsLike !== undefined && (
                           <>
                             <span aria-hidden="true" className="text-white/55">·</span>
@@ -800,6 +922,12 @@ export const WeatherLocation: React.FC = () => {
                       </p>
                     )}
 
+                    {locationError && !location && (
+                      <p role="status" className="text-[11px] text-amber-100 text-center">
+                        {locationError}
+                      </p>
+                    )}
+
                     {weatherError && (
                       <p role="status" className="text-[11px] text-amber-100 text-center">
                         {weather
@@ -819,6 +947,7 @@ export const WeatherLocation: React.FC = () => {
                       <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Weather data by Open-Meteo</a>
                       {' '}·{' '}
                       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">CC BY 4.0</a>
+                      {' '}· Place names: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">GeoNames</a>
                     </p>
                   </div>
                 </div>
@@ -885,7 +1014,7 @@ export const WeatherLocation: React.FC = () => {
           <div className="lg:col-span-7 h-[450px] lg:h-auto min-h-[420px] rounded-3xl overflow-hidden border border-slate-200 dark:border-emerald-500/30 shadow-md relative group">
             <iframe
               title="St. Teresa Gatura Girls Senior School Google Map"
-              src={`https://maps.google.com/maps?q=${GATURA_LAT},${GATURA_LON}&hl=en&z=16&output=embed`}
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(location ? `${location.latitude},${location.longitude}` : 'Gatura, Gatanga, Murang’a County, Kenya')}&hl=en&z=16&output=embed`}
               className="w-full h-full border-0 filter grayscale-[20%] contrast-[110%] group-hover:grayscale-0 transition-all duration-500"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
@@ -895,19 +1024,21 @@ export const WeatherLocation: React.FC = () => {
             <div className={`absolute top-4 left-4 p-4 rounded-2xl ${glassPanel} text-slate-900 dark:text-white max-w-xs space-y-1.5`}>
               <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs uppercase">
                 <MapPin className="w-4 h-4" />
-                <span>Pinned Location</span>
+                <span>Gatura Search Result</span>
               </div>
               <h4 className="font-bold text-sm text-slate-900 dark:text-white">St. Teresa Gatura Girls Senior School</h4>
               <p className="text-xs text-slate-600 dark:text-slate-300">Gatura Town, Gatanga, Murang&apos;a County</p>
               <div className="pt-1 border-t border-slate-200/60 dark:border-white/10">
                 <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
-                  Coordinates: {GATURA_LAT}, {GATURA_LON}
+                  {location
+                    ? `Search result: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
+                    : loadingLocation ? 'Searching for Gatura…' : 'Place coordinates unavailable'}
                 </p>
               </div>
             </div>
 
             <a
-              href={`https://www.google.com/maps?q=${GATURA_LAT},${GATURA_LON}`}
+              href={`https://www.google.com/maps?q=${encodeURIComponent(location ? `${location.latitude},${location.longitude}` : 'Gatura, Gatanga, Murang’a County, Kenya')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="absolute bottom-4 right-4 px-4 py-2.5 rounded-xl bg-emerald-700/90 backdrop-blur-md hover:bg-emerald-800 text-white font-bold text-xs shadow-xl flex items-center space-x-2 transition-transform hover:scale-105"
