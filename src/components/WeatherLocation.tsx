@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   MapPin,
   CloudSun,
@@ -19,7 +19,8 @@ import {
   Sunset,
   Car,
   Bus,
-  Umbrella
+  Umbrella,
+  Thermometer,
 } from 'lucide-react';
 import { WeatherData, WeatherHourlyPoint } from '../types';
 
@@ -29,21 +30,26 @@ const GATURA_LON = 36.860207;
 const glassPanel =
   'bg-white/75 dark:bg-slate-800/60 backdrop-blur-2xl backdrop-saturate-150 border border-slate-200 dark:border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.6),0_8px_24px_-6px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_8px_24px_-6px_rgba(0,0,0,0.45)]';
 
-const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 const degToCompass = (deg: number) => COMPASS_POINTS[Math.round(deg / 45) % 8];
 
+/** WMO Weather interpretation codes → human readable */
 const describeWeatherCode = (code: number): string => {
   if (code === 0) return 'Clear Sky';
   if (code === 1) return 'Mainly Clear';
   if (code === 2) return 'Partly Cloudy';
   if (code === 3) return 'Overcast';
-  if (code === 45 || code === 48) return 'Misty & Foggy';
+  if (code === 45 || code === 48) return 'Foggy';
   if (code >= 51 && code <= 55) return 'Light Drizzle';
-  if (code === 56 || code === 57) return 'Cool Drizzle';
+  if (code === 56 || code === 57) return 'Freezing Drizzle';
   if (code === 61 || code === 63) return 'Rain';
   if (code === 65) return 'Heavy Rain';
+  if (code >= 66 && code <= 67) return 'Freezing Rain';
+  if (code >= 71 && code <= 77) return 'Snow';
   if (code >= 80 && code <= 82) return 'Rain Showers';
-  if (code >= 95) return 'Thunderstorm';
+  if (code >= 85 && code <= 86) return 'Snow Showers';
+  if (code === 95) return 'Thunderstorm';
+  if (code >= 96) return 'Thunderstorm with Hail';
   return 'Mountain Breeze';
 };
 
@@ -90,13 +96,17 @@ const renderMiniIcon = (code: number, isDay = true) => {
   if (code === 45 || code === 48) return <CloudFog className="w-4 h-4 text-slate-200" />;
   if (code === 3) return <Cloud className="w-4 h-4 text-slate-200" />;
   if (code === 0 || code === 1) {
-    return isDay
-      ? <Sun className="w-4 h-4 text-amber-200" />
-      : <Moon className="w-4 h-4 text-indigo-100" />;
+    return isDay ? (
+      <Sun className="w-4 h-4 text-amber-200" />
+    ) : (
+      <Moon className="w-4 h-4 text-indigo-100" />
+    );
   }
-  return isDay
-    ? <CloudSun className="w-4 h-4 text-amber-100" />
-    : <Cloud className="w-4 h-4 text-slate-200" />;
+  return isDay ? (
+    <CloudSun className="w-4 h-4 text-amber-100" />
+  ) : (
+    <Cloud className="w-4 h-4 text-slate-200" />
+  );
 };
 
 const RAIN_DROPS = [
@@ -145,9 +155,11 @@ export const WeatherLocation: React.FC = () => {
   });
   const [loadingWeather, setLoadingWeather] = useState(true);
   const [clock, setClock] = useState(() => getGaturaClock());
+  const [lastFetchFailed, setLastFetchFailed] = useState(false);
 
-  const fetchGaturaWeather = async () => {
+  const fetchGaturaWeather = useCallback(async () => {
     setLoadingWeather(true);
+    setLastFetchFailed(false);
     try {
       const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${GATURA_LAT}&longitude=${GATURA_LON}` +
@@ -162,7 +174,6 @@ export const WeatherLocation: React.FC = () => {
       const c = data.current;
       const code = Number(c.weather_code ?? 2);
 
-      // Extract the next 4 upcoming hourly forecast points starting from the current EAT hour
       const hourlyTimes: string[] = data.hourly?.time ?? [];
       const currentHourPrefix = typeof c.time === 'string' ? c.time.slice(0, 13) : '';
       let startIdx = hourlyTimes.findIndex((t) => t.startsWith(currentHourPrefix));
@@ -208,11 +219,12 @@ export const WeatherLocation: React.FC = () => {
         isLive: true,
       }));
     } catch {
+      setLastFetchFailed(true);
       setWeather((prev) => ({ ...prev, isLive: false }));
     } finally {
       setLoadingWeather(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchGaturaWeather();
@@ -222,21 +234,23 @@ export const WeatherLocation: React.FC = () => {
       window.clearInterval(weatherTimer);
       window.clearInterval(clockTimer);
     };
-  }, []);
+  }, [fetchGaturaWeather]);
 
   const scene = useMemo(() => {
     const code = weather.weatherCode ?? 2;
     const isNight = !weather.isDay;
     const hour = getGaturaHour();
     const isStorm = code >= 95;
-    const isRaining = !isStorm && code >= 51 && code <= 82;
+    const isRaining = !isStorm && ((code >= 51 && code <= 67) || (code >= 80 && code <= 82));
     const isHeavyRain = code === 65 || code === 82 || isStorm;
-    const isMisty = code === 45 || code === 48 || (weather.humidity >= 88 && (weather.cloudCover ?? 0) >= 70);
+    const isMisty =
+      code === 45 ||
+      code === 48 ||
+      (weather.humidity >= 88 && (weather.cloudCover ?? 0) >= 70);
     const isOvercast = code === 3 || (weather.cloudCover ?? 0) >= 80;
     const isGoldenHour = !isNight && !isRaining && !isStorm && (hour <= 7 || hour >= 17);
     const isSunny = !isNight && !isRaining && !isStorm && !isMisty && (code === 0 || code === 1);
 
-    // Real atmospheric window gradients — always rich and legible with crisp light foreground text
     let skyGradient = 'linear-gradient(165deg, #1e5f8c 0%, #3d84a8 48%, #8ab4c9 100%)';
     let ridgeFar = '#204a59';
     let ridgeMid = '#153835';
@@ -327,15 +341,15 @@ export const WeatherLocation: React.FC = () => {
 
         {/* Location & Map Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Left Column: Live Atmospheric Window, Altitude & Directions */}
+          {/* Left Column */}
           <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
-            {/* Architectural Glass Weather Window */}
+            {/* Atmospheric Window */}
             <div className="relative rounded-3xl p-[6px] bg-gradient-to-b from-slate-200 via-slate-300/80 to-slate-400/70 dark:from-slate-700 dark:via-slate-800 dark:to-slate-900 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.28)] dark:shadow-[0_24px_48px_-16px_rgba(0,0,0,0.65)]">
               <div
-                className="relative rounded-[19px] overflow-hidden text-white p-5 sm:p-6 min-h-[340px] flex flex-col justify-between"
+                className="relative rounded-[19px] overflow-hidden text-white p-5 sm:p-6 min-h-[360px] flex flex-col justify-between"
                 style={{ background: scene.skyGradient }}
               >
-                {/* Stars at Night */}
+                {/* Stars */}
                 {scene.isNight && (
                   <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
                     {STARS.map((star, idx) => (
@@ -354,7 +368,7 @@ export const WeatherLocation: React.FC = () => {
                   </div>
                 )}
 
-                {/* Celestial Body: Sun Corona or Soft Crescent Moon */}
+                {/* Sun glow */}
                 {!scene.isNight && !scene.isRaining && !scene.isStorm && (
                   <div
                     className={`absolute -top-14 -right-12 w-56 h-56 rounded-full pointer-events-none ${
@@ -363,6 +377,8 @@ export const WeatherLocation: React.FC = () => {
                     aria-hidden="true"
                   />
                 )}
+
+                {/* Moon */}
                 {scene.isNight && (
                   <div
                     className="absolute top-6 right-7 w-12 h-12 rounded-full pointer-events-none shadow-[0_0_32px_rgba(224,242,254,0.65)]"
@@ -379,7 +395,7 @@ export const WeatherLocation: React.FC = () => {
                   </div>
                 )}
 
-                {/* Drifting Atmospheric Cloud Layer */}
+                {/* Cloud layer */}
                 <div
                   className="absolute inset-x-0 top-0 h-44 pointer-events-none overflow-hidden transition-opacity duration-1000"
                   style={{ opacity: scene.cloudOpacity }}
@@ -392,7 +408,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 </div>
 
-                {/* Distant Aberdare Ridge Silhouettes seen through the glass */}
+                {/* Mountain ridges */}
                 <svg
                   viewBox="0 0 600 180"
                   preserveAspectRatio="none"
@@ -416,7 +432,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 </svg>
 
-                {/* Rolling Mountain Mist (when foggy/high humidity) */}
+                {/* Mist */}
                 {scene.isMisty && (
                   <div
                     className="absolute bottom-8 inset-x-[-20%] h-24 bg-gradient-to-r from-transparent via-white/30 to-transparent blur-2xl pointer-events-none animate-weather-mist"
@@ -424,7 +440,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 )}
 
-                {/* Subtle Thunderstorm Flash */}
+                {/* Storm flash */}
                 {scene.isStorm && (
                   <div
                     className="absolute inset-0 bg-sky-100 pointer-events-none animate-weather-flash"
@@ -432,7 +448,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 )}
 
-                {/* Real Raindrops & Refraction Trails on Glass Pane */}
+                {/* Rain */}
                 {(scene.isRaining || scene.isStorm) && (
                   <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
                     {RAIN_DROPS.slice(0, scene.isHeavyRain ? RAIN_DROPS.length : 8).map((drop, i) => (
@@ -454,7 +470,7 @@ export const WeatherLocation: React.FC = () => {
                   </div>
                 )}
 
-                {/* Subtle Glass Pane Specular Reflection & Inner Rim */}
+                {/* Glass reflection */}
                 <div
                   className="absolute inset-0 pointer-events-none"
                   style={{
@@ -465,7 +481,7 @@ export const WeatherLocation: React.FC = () => {
                   aria-hidden="true"
                 />
 
-                {/* Top Readability Scrim */}
+                {/* Readability scrim */}
                 <div
                   className="absolute inset-0 pointer-events-none"
                   style={{
@@ -475,9 +491,9 @@ export const WeatherLocation: React.FC = () => {
                   aria-hidden="true"
                 />
 
-                {/* Content Layer */}
-                <div className="relative z-10 flex flex-col justify-between gap-6 h-full">
-                  {/* Window Top Bar */}
+                {/* Content */}
+                <div className="relative z-10 flex flex-col justify-between gap-5 h-full">
+                  {/* Top bar */}
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">
@@ -495,13 +511,13 @@ export const WeatherLocation: React.FC = () => {
                       disabled={loadingWeather}
                       aria-label="Refresh live weather"
                       title="Refresh live weather"
-                      className="h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-colors shrink-0"
+                      className="h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-colors shrink-0 disabled:opacity-60"
                     >
                       <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
                     </button>
                   </div>
 
-                  {/* Hero Temperature Reading */}
+                  {/* Hero temp */}
                   <div className="flex items-end justify-between gap-4 py-1">
                     <div>
                       <div className="flex items-center gap-3">
@@ -514,16 +530,22 @@ export const WeatherLocation: React.FC = () => {
                         <span>{weather.condition}</span>
                         {weather.feelsLike !== undefined && (
                           <>
-                            <span aria-hidden="true" className="text-white/55">·</span>
-                            <span className="text-white/80 tabular-nums">Feels like {weather.feelsLike}°</span>
+                            <span aria-hidden="true" className="text-white/55">
+                              ·
+                            </span>
+                            <span className="text-white/80 tabular-nums">
+                              Feels like {weather.feelsLike}°
+                            </span>
                           </>
                         )}
                       </p>
                     </div>
 
-                    {(weather.tempHigh !== undefined && weather.tempLow !== undefined) && (
+                    {weather.tempHigh !== undefined && weather.tempLow !== undefined && (
                       <div className="text-right text-xs text-white/85 tabular-nums shrink-0 pb-1">
-                        <p className="font-semibold">H: {weather.tempHigh}° &nbsp; L: {weather.tempLow}°</p>
+                        <p className="font-semibold">
+                          H: {weather.tempHigh}° &nbsp; L: {weather.tempLow}°
+                        </p>
                         {weather.sunrise && weather.sunset && (
                           <p className="mt-1 flex items-center justify-end gap-2 text-[11px] text-white/75">
                             <span className="inline-flex items-center gap-1">
@@ -538,7 +560,7 @@ export const WeatherLocation: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Bottom Frosted Telemetry Band & Next 4 Hours */}
+                  {/* Telemetry + hourly */}
                   <div className="space-y-3 pt-3 border-t border-white/20">
                     <div className="grid grid-cols-4 gap-2 text-center">
                       <div>
@@ -550,19 +572,24 @@ export const WeatherLocation: React.FC = () => {
                         <Wind className="w-3.5 h-3.5 mx-auto text-emerald-200 mb-0.5" />
                         <p className="text-[10px] text-white/70">Wind</p>
                         <p className="text-xs font-semibold tabular-nums">
-                          {weather.windSpeed} <span className="text-[10px] font-normal">km/h</span>
+                          {weather.windSpeed}{' '}
+                          <span className="text-[10px] font-normal">km/h</span>
                           {weather.windDirection ? ` ${weather.windDirection}` : ''}
                         </p>
                       </div>
                       <div>
                         <Cloud className="w-3.5 h-3.5 mx-auto text-slate-200 mb-0.5" />
                         <p className="text-[10px] text-white/70">Clouds</p>
-                        <p className="text-xs font-semibold tabular-nums">{weather.cloudCover ?? 35}%</p>
+                        <p className="text-xs font-semibold tabular-nums">
+                          {weather.cloudCover ?? 35}%
+                        </p>
                       </div>
                       <div>
                         <Umbrella className="w-3.5 h-3.5 mx-auto text-amber-200 mb-0.5" />
                         <p className="text-[10px] text-white/70">Rain</p>
-                        <p className="text-xs font-semibold tabular-nums">{weather.precipitationProb}%</p>
+                        <p className="text-xs font-semibold tabular-nums">
+                          {weather.precipitationProb}%
+                        </p>
                       </div>
                     </div>
 
@@ -570,7 +597,9 @@ export const WeatherLocation: React.FC = () => {
                       <div className="grid grid-cols-4 gap-2 pt-2.5 border-t border-white/15 text-center">
                         {weather.hourly.map((pt) => (
                           <div key={pt.timeLabel} className="flex flex-col items-center gap-0.5">
-                            <span className="text-[10px] text-white/70 tabular-nums">{pt.timeLabel}</span>
+                            <span className="text-[10px] text-white/70 tabular-nums">
+                              {pt.timeLabel}
+                            </span>
                             {renderMiniIcon(pt.weatherCode, !scene.isNight)}
                             <span className="text-xs font-semibold tabular-nums">{pt.temp}°</span>
                           </div>
@@ -580,7 +609,9 @@ export const WeatherLocation: React.FC = () => {
 
                     {!weather.isLive && !loadingWeather && (
                       <p className="text-[11px] text-white/75 text-center">
-                        Showing typical Aberdare climate · Tap refresh to retry live data
+                        {lastFetchFailed
+                          ? 'Live data temporarily unavailable · Showing typical Aberdare climate'
+                          : 'Showing typical Aberdare climate · Tap refresh to load live data'}
                       </p>
                     )}
                   </div>
@@ -609,7 +640,7 @@ export const WeatherLocation: React.FC = () => {
               <Compass className="w-8 h-8 text-emerald-600/40 dark:text-emerald-400/40 hidden sm:block" />
             </div>
 
-            {/* Directions Note */}
+            {/* Directions */}
             <div className={`p-5 rounded-2xl ${glassPanel} text-sm text-slate-600 dark:text-slate-300 space-y-3`}>
               <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold">
                 <Navigation className="w-4 h-4" />
@@ -622,8 +653,12 @@ export const WeatherLocation: React.FC = () => {
                     <Car className="w-3.5 h-3.5" />
                   </div>
                   <p className="text-slate-700 dark:text-slate-200">
-                    <strong className="font-bold text-slate-900 dark:text-white">By Personal Vehicle: </strong>
-                    From Nairobi or Thika, pass Blue Post and take the road to Gatanga. Continue straight along the tarmac through Gatanga and Kirwara all the way to Gatura. The school is located 200m from Gatura town center.
+                    <strong className="font-bold text-slate-900 dark:text-white">
+                      By Personal Vehicle:{' '}
+                    </strong>
+                    From Nairobi or Thika, pass Blue Post and take the road to Gatanga. Continue
+                    straight along the tarmac through Gatanga and Kirwara all the way to Gatura.
+                    The school is located 200 m from Gatura town center.
                   </p>
                 </div>
 
@@ -632,17 +667,22 @@ export const WeatherLocation: React.FC = () => {
                     <Bus className="w-3.5 h-3.5" />
                   </div>
                   <p className="text-slate-700 dark:text-slate-200">
-                    <strong className="font-bold text-slate-900 dark:text-white">By Public Transport (Matatu): </strong>
+                    <strong className="font-bold text-slate-900 dark:text-white">
+                      By Public Transport (Matatu):{' '}
+                    </strong>
                     From Thika, walk to Naivas Supermarket and board a{' '}
-                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">TKN Travellers</span>{' '}
-                    Nissan matatu heading to Gatura. It follows the Blue Post – Gatanga – Kirwara route directly to Gatura town, 200m from the school.
+                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                      TKN Travellers
+                    </span>{' '}
+                    Nissan matatu heading to Gatura. It follows the Blue Post – Gatanga – Kirwara
+                    route directly to Gatura town, 200 m from the school.
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Live Embedded Google Map */}
+          {/* Right Column – Map */}
           <div className="lg:col-span-7 h-[450px] lg:h-auto min-h-[420px] rounded-3xl overflow-hidden border border-slate-200 dark:border-emerald-500/30 shadow-md relative group">
             <iframe
               title="St. Teresa Gatura Girls Senior School Google Map"
@@ -652,14 +692,19 @@ export const WeatherLocation: React.FC = () => {
               referrerPolicy="no-referrer-when-downgrade"
             />
 
-            {/* Floating Overlay Badge on Map */}
-            <div className={`absolute top-4 left-4 p-4 rounded-2xl ${glassPanel} text-slate-900 dark:text-white max-w-xs space-y-1.5`}>
+            <div
+              className={`absolute top-4 left-4 p-4 rounded-2xl ${glassPanel} text-slate-900 dark:text-white max-w-xs space-y-1.5`}
+            >
               <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs uppercase">
                 <MapPin className="w-4 h-4" />
                 <span>Pinned Location</span>
               </div>
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white">St. Teresa Gatura Girls Senior School</h4>
-              <p className="text-xs text-slate-600 dark:text-slate-300">Gatura Town, Gatanga, Murang&apos;a County</p>
+              <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                St. Teresa Gatura Girls Senior School
+              </h4>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Gatura Town, Gatanga, Murang&apos;a County
+              </p>
               <div className="pt-1 border-t border-slate-200/60 dark:border-white/10">
                 <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                   Coordinates: {GATURA_LAT}, {GATURA_LON}
