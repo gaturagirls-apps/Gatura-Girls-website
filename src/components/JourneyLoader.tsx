@@ -1,35 +1,19 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { MapPin } from 'lucide-react';
 
 /**
- * Opening "journey" shown while the site loads: a minibus drives the route
- * Thika -> Gatanga -> Kirwara -> Gatura, narrating directions as it goes.
- * The bus only reaches Gatura once the page, fonts and above-the-fold images
- * are ready (with a hard cap so a slow network can never trap a visitor).
+ * Lightweight, fast opening route indicator shown once per session:
+ * Thika -> Blue Post -> Gatanga -> Kirwara -> Gatura.
+ * Completes in ~1.45s so parents opening 2027 admission links land quickly,
+ * and skips entirely on subsequent loads in the same session.
  */
 
-const STOPS = [
-  { name: 'Thika', title: 'Leaving Thika', line: 'The highway falls behind and the foothills lie ahead.' },
-  { name: 'Gatanga', title: 'Climbing to Gatanga', line: 'Green hills and winding roads open up on every side.' },
-  { name: 'Kirwara', title: 'Through Kirwara', line: 'Nearly there. The Aberdare foothills rise in the distance.' },
-  { name: 'Gatura', title: 'Welcome to Gatura', line: 'St. Teresa Gatura Girls Senior School. Invest in Knowledge.' },
-];
-
-// Where each stop sits along the road (0 = start, 1 = end)
-const STOP_AT = [0, 0.34, 0.67, 1];
-// Progress at which the narration moves on to the next stop
-const STAGE_AT = [0.12, 0.45, 0.9];
-
-const VB_W = 1000;
-const VB_H = 320;
-const ROAD = 'M 30 262 C 160 262 200 205 330 210 C 470 215 500 262 640 250 C 780 238 830 175 945 180';
+const STOPS = ['Thika', 'Blue Post', 'Gatanga', 'Kirwara', 'Gatura'];
 
 const SEEN_KEY = 'gatura-journey-seen';
-const HARD_CAP_MS = 10000;
-
-const TREES = [
-  [70, 238, 0.9], [120, 232, 0.7], [210, 222, 1], [262, 228, 0.75], [395, 232, 0.9], [450, 238, 0.7],
-  [560, 236, 1], [610, 242, 0.75], [715, 232, 0.9], [770, 226, 0.7], [850, 220, 1], [905, 214, 0.8],
-];
+const ROUTE_DURATION_MS = 1450;
+const HARD_CAP_MS = 3200;
+const EXIT_MS = 320;
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -37,308 +21,186 @@ const prefersReducedMotion = () =>
 const pageIsReady = () => {
   if (document.readyState !== 'complete') return false;
   if (document.fonts && document.fonts.status === 'loading') return false;
-  const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('header img, #hero img:not([loading="lazy"])'));
-  return imgs.every((img) => img.complete);
+  return true;
 };
 
-type Phase = 'travelling' | 'arrived' | 'leaving' | 'done';
+type Phase = 'active' | 'leaving' | 'done';
 
 export const JourneyLoader: React.FC = () => {
-  // Read-only here (no storage writes) so it stays pure under StrictMode
-  const [firstVisit] = useState(() => {
+  const [shouldShow] = useState(() => {
+    if (prefersReducedMotion()) return false;
     try {
       return !sessionStorage.getItem(SEEN_KEY);
     } catch {
       return true;
     }
   });
-  const [enabled] = useState(() => !prefersReducedMotion());
-  const [phase, setPhase] = useState<Phase>(enabled ? 'travelling' : 'done');
-  const [stage, setStage] = useState(0);
-  const [passed, setPassed] = useState(1);
-  const [stopPts, setStopPts] = useState<{ x: number; y: number }[]>([]);
 
-  const roadRef = useRef<SVGPathElement>(null);
-  const busRef = useRef<SVGGElement>(null);
-  const beamRef = useRef<SVGPathElement>(null);
-  const sunRef = useRef<SVGGElement>(null);
-  const dayRef = useRef<SVGRectElement>(null);
-  const starsRef = useRef<SVGGElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const pctRef = useRef<HTMLSpanElement>(null);
+  const [phase, setPhase] = useState<Phase>(shouldShow ? 'active' : 'done');
+  const [progress, setProgress] = useState(0);
   const skipRef = useRef(false);
 
-  const minMs = firstVisit ? 4800 : 1500;
-
-  // Freeze scrolling and hold the hero animations until the journey ends
   useLayoutEffect(() => {
-    if (!enabled) return;
+    if (!shouldShow) return;
     document.documentElement.classList.add('is-loading');
     return () => document.documentElement.classList.remove('is-loading');
-  }, [enabled]);
-
-  // Measure where the stops sit on the road
-  useLayoutEffect(() => {
-    const road = roadRef.current;
-    if (!road) return;
-    const len = road.getTotalLength();
-    setStopPts(
-      STOP_AT.map((f) => {
-        const pt = road.getPointAtLength(len * f);
-        return { x: pt.x, y: pt.y };
-      })
-    );
-  }, []);
+  }, [shouldShow]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!shouldShow) return;
     try {
       sessionStorage.setItem(SEEN_KEY, '1');
     } catch {
-      /* private mode: the full journey simply plays each time */
+      /* private browsing: safe to ignore */
     }
 
-    const road = roadRef.current;
-    if (!road) return;
-    const len = road.getTotalLength();
+    let raf = 0;
+    let holdTimer = 0;
+    let leaveTimer = 0;
+    const start = performance.now();
+    let finished = false;
 
-    let frame = 0;
-    let last = performance.now();
-    const start = last;
-    let p = 0;
-    let ready = false;
-    let lastReadyCheck = 0;
-    let currentStage = 0;
-    let currentPassed = 1;
-    let arrivedAt = 0;
-    let leavingAt = 0;
-    let current: Phase = 'travelling';
-
-    const arrivedHold = firstVisit ? 1300 : 350;
-    const leaveDuration = 1000;
-
-    const draw = (progress: number) => {
-      const here = road.getPointAtLength(len * progress);
-      const ahead = road.getPointAtLength(len * Math.min(progress + 0.012, 1));
-      const behind = road.getPointAtLength(len * Math.max(progress - 0.012, 0));
-      const angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI;
-      busRef.current?.setAttribute('transform', `translate(${here.x} ${here.y}) rotate(${angle})`);
-      beamRef.current?.setAttribute('opacity', String(Math.max(0, 0.95 - progress * 1.1)));
-      sunRef.current?.setAttribute('transform', `translate(0 ${130 - progress * 130})`);
-      dayRef.current?.setAttribute('opacity', String(Math.pow(progress, 0.8)));
-      starsRef.current?.setAttribute('opacity', String(Math.max(0, 1 - progress * 1.6)));
-      if (barRef.current) barRef.current.style.transform = `scaleX(${progress})`;
-      if (pctRef.current) pctRef.current.textContent = `${Math.round(progress * 100)}`;
-
-      const nextStage = STAGE_AT.filter((t) => progress >= t).length;
-      if (nextStage !== currentStage) {
-        currentStage = nextStage;
-        setStage(nextStage);
-      }
-      const nextPassed = STOP_AT.filter((f) => progress >= f - 0.01).length;
-      if (nextPassed !== currentPassed) {
-        currentPassed = nextPassed;
-        setPassed(nextPassed);
-      }
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      setProgress(1);
+      setPhase('leaving');
+      leaveTimer = window.setTimeout(() => {
+        document.documentElement.classList.remove('is-loading');
+        setPhase('done');
+      }, EXIT_MS);
     };
-
-    draw(0);
 
     const tick = (now: number) => {
-      // The first frame timestamp can precede our own start time by a few ms
-      const dt = Math.max(0, now - last);
-      last = Math.max(last, now);
-      const elapsed = Math.max(0, now - start);
-
-      if (current === 'travelling') {
-        if (now - lastReadyCheck > 150) {
-          lastReadyCheck = now;
-          ready = pageIsReady() || elapsed > HARD_CAP_MS;
-        }
-
-        if (skipRef.current) {
-          p = 1;
-        } else {
-          // Keep a steady pace; hold just short of Gatura until everything is ready
-          const timeTarget = Math.min(elapsed / minMs, 1);
-          const cap = ready && elapsed >= minMs ? 1 : 0.86;
-          const target = Math.min(timeTarget, cap);
-          p = Math.min(target, p + dt / minMs);
-        }
-        draw(p);
-
-        if (p >= 1) {
-          current = 'arrived';
-          arrivedAt = now;
-          setPhase('arrived');
-        }
-      } else if (current === 'arrived') {
-        if (now - arrivedAt > (skipRef.current ? 0 : arrivedHold)) {
-          current = 'leaving';
-          leavingAt = now;
-          setPhase('leaving');
-        }
-      } else if (current === 'leaving') {
-        if (now - leavingAt > leaveDuration) {
-          current = 'done';
-          document.documentElement.classList.remove('is-loading');
-          setPhase('done');
-          return;
-        }
+      if (skipRef.current) {
+        finish();
+        return;
       }
 
-      frame = requestAnimationFrame(tick);
+      const elapsed = Math.max(0, now - start);
+      const timeFrac = Math.min(elapsed / ROUTE_DURATION_MS, 1);
+      const ready = pageIsReady() || elapsed >= HARD_CAP_MS;
+
+      // Glide smoothly to 90% while loading, then snap through to Gatura once ready
+      const next = ready ? timeFrac : Math.min(timeFrac, 0.9);
+      setProgress(next);
+
+      if (next >= 1 && ready) {
+        holdTimer = window.setTimeout(finish, 180);
+        return;
+      }
+
+      raf = requestAnimationFrame(tick);
     };
 
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [enabled, firstVisit, minMs]);
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(holdTimer);
+      window.clearTimeout(leaveTimer);
+    };
+  }, [shouldShow]);
 
   if (phase === 'done') return null;
 
+  const activeIdx = Math.min(STOPS.length - 1, Math.floor(progress * (STOPS.length - 0.01)));
+  const fillPct = Math.max(0, Math.min(100, progress * 100));
+
   return (
     <div
-      className={`journey ${phase === 'arrived' || phase === 'leaving' ? 'journey--arrived' : ''} ${
-        phase === 'leaving' ? 'journey--leaving' : ''
+      className={`fixed inset-0 z-[200] flex items-center justify-center px-5 transition-opacity duration-300 ${
+        phase === 'leaving' ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
-      aria-busy="true"
+      style={{
+        background:
+          'radial-gradient(ellipse 75% 55% at 50% 42%, rgba(68, 176, 124, 0.32), transparent 70%), linear-gradient(180deg, #164933 0%, #0d2c1e 100%)',
+      }}
+      aria-busy={phase === 'active'}
+      role="status"
+      aria-live="polite"
     >
-      <div className="journey-bar journey-bar--top" aria-hidden="true" />
-      <div className="journey-bar journey-bar--bottom" aria-hidden="true" />
-
-      <div className="journey-inner">
-        <img src="/logo.png" alt="" className="journey-crest" width={360} height={420} />
-        <p className="journey-kicker">Directions to St. Teresa Gatura Girls</p>
-
-        <div key={stage} className="journey-copy" role="status" aria-live="polite">
-          <p className="journey-title">{STOPS[stage].title}</p>
-          <p className="journey-line">{STOPS[stage].line}</p>
-        </div>
-
-        <div className="journey-scene" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
-          <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="journey-svg" aria-hidden="true" focusable="false">
-            <defs>
-              <linearGradient id="jv-night" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#0f3323" />
-                <stop offset="1" stopColor="#1d6345" />
-              </linearGradient>
-              <linearGradient id="jv-day" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#2a7e58" />
-                <stop offset="0.62" stopColor="#d9ad45" />
-                <stop offset="1" stopColor="#f6e5b4" />
-              </linearGradient>
-              <radialGradient id="jv-sun">
-                <stop offset="0" stopColor="#fff6d6" />
-                <stop offset="0.35" stopColor="#f6e5b4" stopOpacity="0.9" />
-                <stop offset="1" stopColor="#ecce7c" stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id="jv-beam" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="#fff1c2" stopOpacity="0.55" />
-                <stop offset="1" stopColor="#fff1c2" stopOpacity="0" />
-              </linearGradient>
-              <g id="jv-tree">
-                <rect x="-1.6" y="-6" width="3.2" height="8" fill="#0a1d14" />
-                <path d="M0 -40 L-12 -16 L12 -16 Z M0 -28 L-15 -5 L15 -5 Z" fill="currentColor" />
-              </g>
-            </defs>
-
-            <rect width={VB_W} height={VB_H} fill="url(#jv-night)" />
-            <rect ref={dayRef} width={VB_W} height={VB_H} fill="url(#jv-day)" opacity="0" />
-
-            <g ref={starsRef}>
-              {[[80, 40], [190, 70], [300, 28], [420, 60], [540, 34], [650, 76], [760, 30], [880, 58], [950, 24], [130, 100], [610, 108]].map(([x, y], i) => (
-                <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 1.8 : 1.2} fill="#fff7dc" className="journey-star" style={{ animationDelay: `${i * 0.37}s` }} />
-              ))}
-            </g>
-
-            <g ref={sunRef}>
-              <circle cx="772" cy="105" r="86" fill="url(#jv-sun)" />
-              <circle cx="772" cy="105" r="26" fill="#fff3c9" />
-            </g>
-
-            <g className="journey-cloud" opacity="0.5">
-              <ellipse cx="220" cy="82" rx="46" ry="11" fill="#f4efe0" />
-              <ellipse cx="248" cy="74" rx="30" ry="10" fill="#f4efe0" />
-            </g>
-            <g className="journey-cloud journey-cloud--slow" opacity="0.38">
-              <ellipse cx="640" cy="58" rx="52" ry="12" fill="#f4efe0" />
-              <ellipse cx="672" cy="50" rx="32" ry="10" fill="#f4efe0" />
-            </g>
-
-            {/* Aberdare range, then rolling hills */}
-            <path d="M0 205 L85 150 L165 186 L268 108 L362 172 L452 124 L560 192 L662 98 L762 172 L862 118 L942 166 L1000 140 L1000 320 L0 320 Z" fill="#165038" />
-            <path d="M0 238 Q130 188 262 224 T520 214 T780 230 T1000 196 V320 H0 Z" fill="#227a54" />
-            {TREES.map(([x, y, s], i) => (
-              <g key={i} transform={`translate(${x} ${y}) scale(${s})`} color={i % 2 ? '#145037' : '#1c6847'}>
-                <use href="#jv-tree" />
-              </g>
-            ))}
-            <path d="M0 278 Q200 256 420 270 T820 264 T1000 272 V320 H0 Z" fill="#133f2c" />
-
-            {/* Road */}
-            <path d={ROAD} fill="none" stroke="#0a1a12" strokeWidth="24" strokeLinecap="round" />
-            <path ref={roadRef} d={ROAD} fill="none" stroke="#33463d" strokeWidth="17" strokeLinecap="round" />
-            <path d={ROAD} fill="none" stroke="#f6e5b4" strokeWidth="2.2" strokeDasharray="9 13" strokeLinecap="round" className="journey-dash" />
-
-            {/* Stops */}
-            {stopPts.map((s, i) => (
-              <g key={STOPS[i].name}>
-                {i === Math.min(passed, STOPS.length - 1) && i !== 0 && (
-                  <circle cx={s.x} cy={s.y} r="10" fill="none" stroke="#ecce7c" strokeWidth="2" className="journey-ping" />
-                )}
-                <circle cx={s.x} cy={s.y} r="7.5" fill={i < passed ? '#ecce7c' : '#185038'} stroke={i < passed ? '#fff3c9' : '#ecce7c'} strokeWidth="2.2" />
-              </g>
-            ))}
-
-            {/* The minibus */}
-            <g ref={busRef}>
-              <path ref={beamRef} d="M34 -13 L120 -34 L120 6 Z" fill="url(#jv-beam)" />
-              <g className="journey-bus">
-                <ellipse cx="0" cy="3" rx="32" ry="3.4" fill="#000" opacity="0.28" />
-                <rect x="-33" y="-31" width="66" height="25" rx="7" fill="#f6e5b4" />
-                <rect x="-33" y="-18" width="66" height="5.5" fill="#379c6f" />
-                <rect x="-28" y="-27.5" width="12" height="9" rx="2" fill="#185038" />
-                <rect x="-12" y="-27.5" width="12" height="9" rx="2" fill="#185038" />
-                <rect x="4" y="-27.5" width="12" height="9" rx="2" fill="#185038" />
-                <path d="M20 -27.5 H29 Q32 -27.5 32 -24.5 V-18.5 H20 Z" fill="#216b4b" />
-                <circle cx="-19" cy="-5" r="6.4" fill="#14120f" />
-                <circle cx="19" cy="-5" r="6.4" fill="#14120f" />
-                <circle cx="-19" cy="-5" r="2.5" fill="#dcb04a" />
-                <circle cx="19" cy="-5" r="2.5" fill="#dcb04a" />
-                <rect x="31" y="-15" width="3.4" height="4.4" rx="1" fill="#fff1c2" />
-              </g>
-            </g>
-          </svg>
-
-          {/* Place names: HTML so they stay readable on small screens */}
-          {stopPts.map((s, i) => (
-            <span
-              key={STOPS[i].name}
-              className={`journey-stop ${i < passed ? 'journey-stop--passed' : ''}`}
-              style={{ left: `${(s.x / VB_W) * 100}%`, top: `${(s.y / VB_H) * 100}%` }}
-            >
-              {STOPS[i].name}
-            </span>
-          ))}
-        </div>
-
-        <div className="journey-progress" aria-hidden="true">
-          <div className="journey-track">
-            <div ref={barRef} className="journey-fill" />
+      <div className="w-full max-w-lg text-center space-y-6">
+        <div className="space-y-3">
+          <img
+            src="/logo.png"
+            alt="St. Teresa Gatura Girls Senior School"
+            width={72}
+            height={84}
+            className="h-16 sm:h-20 w-auto mx-auto drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+          />
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#ecce7c]">
+              Gatanga Sub-County · Murang&apos;a
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white tracking-tight">
+              St. Teresa Gatura Girls
+            </h1>
           </div>
-          <span className="journey-pct">
-            <span ref={pctRef}>0</span>%
-          </span>
+        </div>
+
+        {/* Sleek 5-stop route line */}
+        <div className="pt-2 pb-1">
+          <div className="relative mx-3 sm:mx-5">
+            {/* Base track */}
+            <div className="h-[3px] w-full rounded-full bg-white/15" />
+            {/* Animated gold route line */}
+            <div
+              className="absolute top-0 left-0 h-[3px] rounded-full bg-gradient-to-r from-[#d4a843] via-[#f6e5b4] to-[#ecce7c]"
+              style={{ width: `${fillPct}%`, transition: 'width 90ms linear' }}
+            />
+            {/* Moving pin marker */}
+            <div
+              className="absolute -top-3.5 -translate-x-1/2 text-[#f6e5b4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
+              style={{ left: `${fillPct}%`, transition: 'left 90ms linear' }}
+              aria-hidden="true"
+            >
+              <MapPin className="w-4 h-4 fill-[#ecce7c] text-[#0d2c1e]" />
+            </div>
+
+            {/* Stop nodes & labels */}
+            <div className="absolute -top-[4.5px] inset-x-0 flex justify-between">
+              {STOPS.map((stop, idx) => {
+                const reached = idx <= activeIdx;
+                const current = idx === activeIdx;
+                return (
+                  <div key={stop} className="relative flex flex-col items-center">
+                    <span
+                      className={`h-3 w-3 rounded-full border-2 transition-all duration-200 ${
+                        reached
+                          ? 'bg-[#ecce7c] border-[#fff6d6] scale-110 shadow-[0_0_10px_rgba(236,206,124,0.65)]'
+                          : 'bg-[#123c2a] border-[#ecce7c]/50'
+                      }`}
+                    />
+                    <span
+                      className={`mt-2.5 text-[10px] sm:text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${
+                        current
+                          ? 'text-[#fff6d6]'
+                          : reached
+                          ? 'text-[#ecce7c]'
+                          : 'text-white/45'
+                      }`}
+                    >
+                      {stop}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="mt-10 text-xs text-white/75">
+            Via Blue Post &middot; TKN Travellers matatu from Thika Naivas
+          </p>
         </div>
 
         <button
           type="button"
-          className="journey-skip"
           onClick={() => {
             skipRef.current = true;
           }}
+          className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 hover:bg-white/15 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/80 hover:text-white transition-colors"
         >
-          Skip the journey
+          Skip
         </button>
       </div>
     </div>

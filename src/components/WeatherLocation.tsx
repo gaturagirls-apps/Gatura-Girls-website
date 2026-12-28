@@ -13,7 +13,9 @@ import {
   CloudRain,
   Cloud,
   Moon,
-  Sparkles
+  Sparkles,
+  Car,
+  Bus
 } from 'lucide-react';
 import { WeatherData } from '../types';
 
@@ -345,14 +347,33 @@ export const WeatherLocation: React.FC = () => {
             </div>
 
             {/* Directions Note */}
-            <div className={`p-5 rounded-2xl ${glassPanel} text-sm text-slate-600 dark:text-slate-300 space-y-2`}>
+            <div className={`p-5 rounded-2xl ${glassPanel} text-sm text-slate-600 dark:text-slate-300 space-y-3`}>
               <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold">
                 <Navigation className="w-4 h-4" />
                 <span>Travel Directions</span>
               </div>
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                From Nairobi or Thika, take the Thika Highway to Kenol, turn off towards Gatanga and proceed along the tarmac highway directly to Gatura Market. The school is located 200m from Gatura town center.
-              </p>
+
+              <div className="space-y-2.5 text-xs leading-relaxed">
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5 w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Car className="w-3.5 h-3.5" />
+                  </div>
+                  <p className="text-slate-700 dark:text-slate-200">
+                    <strong className="font-bold text-slate-900 dark:text-white">By Personal Vehicle: </strong>
+                    From Nairobi or Thika, pass Blue Post and take the road to Gatanga. Continue straight along the tarmac through Gatanga and Kirwara all the way to Gatura. The school is located 200m from Gatura town center.
+                  </p>
+                </div>
+
+                <div className="flex items-start gap-2.5 pt-2 border-t border-slate-200/70 dark:border-white/10">
+                  <div className="mt-0.5 w-6 h-6 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                    <Bus className="w-3.5 h-3.5" />
+                  </div>
+                  <p className="text-slate-700 dark:text-slate-200">
+                    <strong className="font-bold text-slate-900 dark:text-white">By Public Transport (Matatu): </strong>
+                    From Thika, walk to Naivas Supermarket and board a <span className="font-semibold text-emerald-800 dark:text-emerald-300">TKN Travellers</span> Nissan matatu heading to Gatura. It follows the Blue Post – Gatanga – Kirwara route directly to Gatura town, 200m from the school.
+                  </p>
+                </div>
+              </div>
             </div>
 
           </div>

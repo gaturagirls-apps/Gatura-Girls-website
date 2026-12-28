@@ -14,7 +14,7 @@ export const INITIAL_FAQS: FAQItem[] = [
   {
     id: 'f1',
     question: 'Where is St. Teresa Gatura Girls Senior School located?',
-    answer: 'The school is located in Gatura Market, Gatanga Sub-County, Murang\'a County, Kenya — situated along the scenic foothills of the Aberdare Ranges at an elevation of approximately 1,880 meters above sea level. It is easily accessible via the Thika-Gatanga-Gatura tarmac road.',
+    answer: 'Located in Gatura, Gatanga Sub-County, Murang\'a County, along the foothills of the Aberdare Ranges (approx. 1,880m elevation). Easily accessible by personal vehicle via Thika, Blue Post, Gatanga, and Kirwara all the way to Gatura, or by public transport on a TKN Travellers Nissan matatu from Thika Naivas Supermarket directly to Gatura.',
     category: 'General',
     order: 1
   },
