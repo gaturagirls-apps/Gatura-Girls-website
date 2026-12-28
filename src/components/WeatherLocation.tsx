@@ -20,7 +20,6 @@ import {
   Car,
   Bus,
   Umbrella,
-  Thermometer,
 } from 'lucide-react';
 import { WeatherData, WeatherHourlyPoint } from '../types';
 
@@ -33,24 +32,40 @@ const glassPanel =
 const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 const degToCompass = (deg: number) => COMPASS_POINTS[Math.round(deg / 45) % 8];
 
-/** WMO Weather interpretation codes → human readable */
+/** Official Open-Meteo / WMO Weather interpretation codes */
 const describeWeatherCode = (code: number): string => {
-  if (code === 0) return 'Clear Sky';
-  if (code === 1) return 'Mainly Clear';
-  if (code === 2) return 'Partly Cloudy';
-  if (code === 3) return 'Overcast';
-  if (code === 45 || code === 48) return 'Foggy';
-  if (code >= 51 && code <= 55) return 'Light Drizzle';
-  if (code === 56 || code === 57) return 'Freezing Drizzle';
-  if (code === 61 || code === 63) return 'Rain';
-  if (code === 65) return 'Heavy Rain';
-  if (code >= 66 && code <= 67) return 'Freezing Rain';
-  if (code >= 71 && code <= 77) return 'Snow';
-  if (code >= 80 && code <= 82) return 'Rain Showers';
-  if (code >= 85 && code <= 86) return 'Snow Showers';
-  if (code === 95) return 'Thunderstorm';
-  if (code >= 96) return 'Thunderstorm with Hail';
-  return 'Mountain Breeze';
+  switch (code) {
+    case 0:  return 'Clear Sky';
+    case 1:  return 'Mainly Clear';
+    case 2:  return 'Partly Cloudy';
+    case 3:  return 'Overcast';
+    case 45: return 'Fog';
+    case 48: return 'Depositing Rime Fog';
+    case 51: return 'Light Drizzle';
+    case 53: return 'Moderate Drizzle';
+    case 55: return 'Dense Drizzle';
+    case 56: return 'Light Freezing Drizzle';
+    case 57: return 'Dense Freezing Drizzle';
+    case 61: return 'Slight Rain';
+    case 63: return 'Moderate Rain';
+    case 65: return 'Heavy Rain';
+    case 66: return 'Light Freezing Rain';
+    case 67: return 'Heavy Freezing Rain';
+    case 71: return 'Slight Snowfall';
+    case 73: return 'Moderate Snowfall';
+    case 75: return 'Heavy Snowfall';
+    case 77: return 'Snow Grains';
+    case 80: return 'Slight Rain Showers';
+    case 81: return 'Moderate Rain Showers';
+    case 82: return 'Violent Rain Showers';
+    case 85: return 'Slight Snow Showers';
+    case 86: return 'Heavy Snow Showers';
+    case 95: return 'Thunderstorm';
+    case 96: return 'Thunderstorm with Slight Hail';
+    case 97: return 'Heavy Thunderstorm';
+    case 99: return 'Thunderstorm with Heavy Hail';
+    default: return 'Mountain Breeze';
+  }
 };
 
 const getGaturaHour = (): number => {
@@ -92,21 +107,19 @@ const formatIsoClock = (iso?: string): string => {
 
 const renderMiniIcon = (code: number, isDay = true) => {
   if (code >= 95) return <CloudLightning className="w-4 h-4 text-amber-200" />;
-  if (code >= 51 && code <= 82) return <CloudRain className="w-4 h-4 text-sky-200" />;
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+    return <CloudRain className="w-4 h-4 text-sky-200" />;
+  }
   if (code === 45 || code === 48) return <CloudFog className="w-4 h-4 text-slate-200" />;
   if (code === 3) return <Cloud className="w-4 h-4 text-slate-200" />;
   if (code === 0 || code === 1) {
-    return isDay ? (
-      <Sun className="w-4 h-4 text-amber-200" />
-    ) : (
-      <Moon className="w-4 h-4 text-indigo-100" />
-    );
+    return isDay
+      ? <Sun className="w-4 h-4 text-amber-200" />
+      : <Moon className="w-4 h-4 text-indigo-100" />;
   }
-  return isDay ? (
-    <CloudSun className="w-4 h-4 text-amber-100" />
-  ) : (
-    <Cloud className="w-4 h-4 text-slate-200" />
-  );
+  return isDay
+    ? <CloudSun className="w-4 h-4 text-amber-100" />
+    : <Cloud className="w-4 h-4 text-slate-200" />;
 };
 
 const RAIN_DROPS = [
@@ -153,6 +166,7 @@ export const WeatherLocation: React.FC = () => {
     weatherCode: 2,
     isLive: false,
   });
+
   const [loadingWeather, setLoadingWeather] = useState(true);
   const [clock, setClock] = useState(() => getGaturaClock());
   const [lastFetchFailed, setLastFetchFailed] = useState(false);
@@ -160,6 +174,7 @@ export const WeatherLocation: React.FC = () => {
   const fetchGaturaWeather = useCallback(async () => {
     setLoadingWeather(true);
     setLastFetchFailed(false);
+
     try {
       const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${GATURA_LAT}&longitude=${GATURA_LON}` +
@@ -170,21 +185,25 @@ export const WeatherLocation: React.FC = () => {
 
       const res = await fetch(url);
       if (!res.ok) throw new Error('Weather API unavailable');
+
       const data = await res.json();
       const c = data.current;
       const code = Number(c.weather_code ?? 2);
 
+      // Find the current hour index
       const hourlyTimes: string[] = data.hourly?.time ?? [];
       const currentHourPrefix = typeof c.time === 'string' ? c.time.slice(0, 13) : '';
       let startIdx = hourlyTimes.findIndex((t) => t.startsWith(currentHourPrefix));
       if (startIdx < 0) startIdx = 0;
 
+      // Next 4 upcoming hours
       const upcomingHourly: WeatherHourlyPoint[] = [];
       for (let i = startIdx + 1; i <= startIdx + 4 && i < hourlyTimes.length; i++) {
         const hh = hourlyTimes[i]?.split('T')[1]?.slice(0, 2) ?? '00';
         const hNum = Number(hh);
         const h12 = hNum % 12 || 12;
         const suffix = hNum >= 12 ? 'PM' : 'AM';
+
         upcomingHourly.push({
           timeLabel: `${h12} ${suffix}`,
           temp: Math.round(data.hourly.temperature_2m?.[i] ?? c.temperature_2m),
@@ -230,6 +249,7 @@ export const WeatherLocation: React.FC = () => {
     fetchGaturaWeather();
     const weatherTimer = window.setInterval(fetchGaturaWeather, 10 * 60 * 1000);
     const clockTimer = window.setInterval(() => setClock(getGaturaClock()), 30 * 1000);
+
     return () => {
       window.clearInterval(weatherTimer);
       window.clearInterval(clockTimer);
@@ -240,16 +260,21 @@ export const WeatherLocation: React.FC = () => {
     const code = weather.weatherCode ?? 2;
     const isNight = !weather.isDay;
     const hour = getGaturaHour();
+
     const isStorm = code >= 95;
-    const isRaining = !isStorm && ((code >= 51 && code <= 67) || (code >= 80 && code <= 82));
+    const isRaining =
+      !isStorm &&
+      ((code >= 51 && code <= 67) || (code >= 80 && code <= 82));
     const isHeavyRain = code === 65 || code === 82 || isStorm;
     const isMisty =
       code === 45 ||
       code === 48 ||
       (weather.humidity >= 88 && (weather.cloudCover ?? 0) >= 70);
     const isOvercast = code === 3 || (weather.cloudCover ?? 0) >= 80;
-    const isGoldenHour = !isNight && !isRaining && !isStorm && (hour <= 7 || hour >= 17);
-    const isSunny = !isNight && !isRaining && !isStorm && !isMisty && (code === 0 || code === 1);
+    const isGoldenHour =
+      !isNight && !isRaining && !isStorm && (hour <= 7 || hour >= 17);
+    const isSunny =
+      !isNight && !isRaining && !isStorm && !isMisty && (code === 0 || code === 1);
 
     let skyGradient = 'linear-gradient(165deg, #1e5f8c 0%, #3d84a8 48%, #8ab4c9 100%)';
     let ridgeFar = '#204a59';
@@ -517,7 +542,7 @@ export const WeatherLocation: React.FC = () => {
                     </button>
                   </div>
 
-                  {/* Hero temp */}
+                  {/* Hero temperature */}
                   <div className="flex items-end justify-between gap-4 py-1">
                     <div>
                       <div className="flex items-center gap-3">
@@ -530,9 +555,7 @@ export const WeatherLocation: React.FC = () => {
                         <span>{weather.condition}</span>
                         {weather.feelsLike !== undefined && (
                           <>
-                            <span aria-hidden="true" className="text-white/55">
-                              ·
-                            </span>
+                            <span aria-hidden="true" className="text-white/55">·</span>
                             <span className="text-white/80 tabular-nums">
                               Feels like {weather.feelsLike}°
                             </span>
