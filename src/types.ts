@@ -146,12 +146,29 @@ export interface FeaturedVideo {
   updatedAt?: any;
 }
 
+export interface WeatherHourlyPoint {
+  timeLabel: string;
+  temp: number;
+  precipProb: number;
+  weatherCode: number;
+}
+
 export interface WeatherData {
   temperature: number;
+  feelsLike?: number;
   condition: string;
   humidity: number;
   windSpeed: number;
+  windDirection?: string;
+  precipitation?: number;
   precipitationProb: number;
+  tempHigh?: number;
+  tempLow?: number;
+  sunrise?: string;
+  sunset?: string;
+  updatedAt?: string;
+  hourly?: WeatherHourlyPoint[];
+  isLive?: boolean;
   altitudeMeters: number;
   altitudeFeet: number;
   locationName: string;

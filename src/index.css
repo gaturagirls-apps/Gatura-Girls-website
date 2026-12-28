@@ -511,18 +511,42 @@ main button:not(:disabled):active {
 
 @keyframes raindrop {
   0% {
-    transform: translateY(-20px) scale(0.8);
+    transform: translateY(-28px) scaleY(0.85);
     opacity: 0;
   }
-  15% {
-    opacity: 0.8;
+  10% {
+    opacity: 0.9;
   }
-  85% {
-    opacity: 0.8;
+  82% {
+    opacity: 0.85;
   }
   100% {
-    transform: translateY(280px) scale(1.1);
+    transform: translateY(460px) scaleY(1.1);
     opacity: 0;
+  }
+}
+
+@keyframes weatherMist {
+  0%, 100% {
+    transform: translateX(-8%);
+  }
+  50% {
+    transform: translateX(8%);
+  }
+}
+
+@keyframes weatherFlash {
+  0%, 92%, 100% {
+    opacity: 0;
+  }
+  94% {
+    opacity: 0.28;
+  }
+  95.5% {
+    opacity: 0.05;
+  }
+  97% {
+    opacity: 0.18;
   }
 }
 
@@ -551,29 +575,37 @@ main button:not(:disabled):active {
 
 @keyframes twinkle {
   0%, 100% {
-    opacity: 0.2;
-    transform: scale(0.8);
+    opacity: 0.25;
+    transform: scale(0.85);
   }
   50% {
     opacity: 1;
-    transform: scale(1.2);
+    transform: scale(1.15);
   }
 }
 
 .animate-raindrop {
-  animation: raindrop 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: raindrop 2.2s cubic-bezier(0.35, 0, 0.55, 1) infinite;
+}
+
+.animate-weather-mist {
+  animation: weatherMist 24s ease-in-out infinite;
+}
+
+.animate-weather-flash {
+  animation: weatherFlash 11s ease-in-out infinite;
 }
 
 .animate-pulse-glow {
-  animation: pulseGlow 4s ease-in-out infinite;
+  animation: pulseGlow 5s ease-in-out infinite;
 }
 
 .animate-float-cloud {
-  animation: floatCloud 20s ease-in-out infinite;
+  animation: floatCloud 22s ease-in-out infinite;
 }
 
 .animate-twinkle {
-  animation: twinkle 3s ease-in-out infinite;
+  animation: twinkle 3.2s ease-in-out infinite;
 }
 
 /* ------------------------------------------------------------------
