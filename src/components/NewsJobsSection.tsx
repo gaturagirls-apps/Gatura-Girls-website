@@ -20,22 +20,58 @@ interface NewsJobsSectionProps {
   news: NewsItem[];
   jobs: JobPosting[];
   links: UsefulLink[];
+  newsCount?: number;
+  jobsCount?: number;
+  newsCategory?: string;
+  onNewsCategoryChange?: (category: string) => void;
+  newsHasMore?: boolean;
+  loadingMoreNews?: boolean;
+  onLoadMoreNews?: () => void;
+  jobsHasMore?: boolean;
+  loadingMoreJobs?: boolean;
+  onLoadMoreJobs?: () => void;
 }
 
-export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({ news, jobs, links }) => {
+export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
+  news,
+  jobs,
+  links,
+  newsCount,
+  jobsCount,
+  newsCategory: controlledNewsCategory,
+  onNewsCategoryChange,
+  newsHasMore = false,
+  loadingMoreNews = false,
+  onLoadMoreNews,
+  jobsHasMore = false,
+  loadingMoreJobs = false,
+  onLoadMoreJobs,
+}) => {
   const [activeTab, setActiveTab] = useState<'news' | 'jobs' | 'downloads'>('news');
-  const [selectedNewsCategory, setSelectedNewsCategory] = useState<string>('All');
+  const [localNewsCategory, setLocalNewsCategory] = useState<string>('All');
   const [newsSearch, setNewsSearch] = useState('');
   const [activeNewsModal, setActiveNewsModal] = useState<NewsItem | null>(null);
 
+  const selectedNewsCategory = onNewsCategoryChange && controlledNewsCategory ? controlledNewsCategory : localNewsCategory;
   const categories = ['All', 'Academics', 'Events', 'Sports', 'Announcements', 'CBC Updates'];
 
+  const handleNewsCategoryClick = (cat: string) => {
+    if (onNewsCategoryChange) {
+      onNewsCategoryChange(cat);
+    } else {
+      setLocalNewsCategory(cat);
+    }
+  };
+
   const filteredNews = (news || []).filter(item => {
-    const matchesCat = selectedNewsCategory === 'All' || item.category === selectedNewsCategory;
-    const matchesSearch = item.title.toLowerCase().includes(newsSearch.toLowerCase()) || 
+    const matchesCat = onNewsCategoryChange || selectedNewsCategory === 'All' || item.category === selectedNewsCategory;
+    const matchesSearch = item.title.toLowerCase().includes(newsSearch.toLowerCase()) ||
                           item.excerpt.toLowerCase().includes(newsSearch.toLowerCase());
     return matchesCat && matchesSearch;
   });
+
+  const displayNewsCount = typeof newsCount === 'number' ? newsCount : news.length;
+  const displayJobsCount = typeof jobsCount === 'number' ? jobsCount : jobs.length;
 
   return (
     <section id="news" className="surface-base py-24 transition-colors relative">
@@ -67,7 +103,7 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({ news, jobs, li
               }`}
             >
               <Newspaper className="w-4 h-4" />
-              <span>School News ({news.length})</span>
+              <span>School News ({displayNewsCount})</span>
             </button>
 
             <button
@@ -79,7 +115,7 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({ news, jobs, li
               }`}
             >
               <Briefcase className="w-4 h-4" />
-              <span>Careers ({jobs.length})</span>
+              <span>Careers ({displayJobsCount})</span>
             </button>
 
             <button
@@ -106,7 +142,7 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({ news, jobs, li
                 {categories.map((cat) => (
                   <button
                     key={cat}
-                    onClick={() => setSelectedNewsCategory(cat)}
+                    onClick={() => handleNewsCategoryClick(cat)}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                       selectedNewsCategory === cat
                         ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40'
@@ -192,6 +228,18 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({ news, jobs, li
               ))}
             </div>
 
+            {newsHasMore && onLoadMoreNews && (
+              <div className="pt-4 text-center">
+                <button
+                  onClick={onLoadMoreNews}
+                  disabled={loadingMoreNews}
+                  className="inline-flex items-center space-x-2 px-6 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-xs shadow-sm transition-all"
+                >
+                  <span>{loadingMoreNews ? 'Loading more news...' : 'Load More News'}</span>
+                </button>
+              </div>
+            )}
+
           </div>
         )}
 
@@ -265,6 +313,18 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({ news, jobs, li
                 </div>
               ))}
             </div>
+
+            {jobsHasMore && onLoadMoreJobs && (
+              <div className="pt-4 text-center">
+                <button
+                  onClick={onLoadMoreJobs}
+                  disabled={loadingMoreJobs}
+                  className="inline-flex items-center space-x-2 px-6 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-xs shadow-sm transition-all"
+                >
+                  <span>{loadingMoreJobs ? 'Loading more vacancies...' : 'Load More Vacancies'}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 

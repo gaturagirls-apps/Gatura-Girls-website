@@ -3,49 +3,444 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Allow read and write for all app collections
+    // ---------------------------------------------------------
+    // 1. DEFAULT DENY CATCH-ALL
+    // ---------------------------------------------------------
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
 
-    match /news/{id} {
-      allow read, write: if true;
+    // ---------------------------------------------------------
+    // 2. GLOBAL HELPERS
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
     }
 
-    match /jobs/{id} {
-      allow read, write: if true;
+    function existing() {
+      return resource.data;
     }
 
-    match /banners/{id} {
-      allow read, write: if true;
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    match /gallery/{id} {
-      allow read, write: if true;
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
     }
 
-    match /leadership/{id} {
-      allow read, write: if true;
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    match /faqs/{id} {
-      allow read, write: if true;
+    function isAdmin() {
+      return isVerified()
+        && request.auth.token.email in ['gaturagirls@gmail.com', 'frankmuthomi30@gmail.com'];
     }
 
-    match /links/{id} {
-      allow read, write: if true;
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    match /heroSlides/{id} {
-      allow read, write: if true;
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || isValidString(data[key], 0, maxLen);
     }
 
-    match /featured_videos/{id} {
-      allow read, write: if true;
+    function isValidUrl(val, maxLen) {
+      return val is string
+        && val.size() >= 1
+        && val.size() <= maxLen
+        && val.matches('^(https://|http://|/|#).*$')
+        && !val.matches('^data:.*$');
     }
 
-    match /messages/{id} {
-      allow read, write: if true;
+    function isOptionalUrl(data, key, maxLen) {
+      return !(key in data)
+        || (data[key] is string && data[key].size() == 0)
+        || isValidUrl(data[key], maxLen);
+    }
+
+    function isValidOrder(val) {
+      return val is number && val >= 0 && val <= 10000;
+    }
+
+    function hasValidAuditCreate() {
+      return incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().createdBy == request.auth.uid
+        && (!('updatedBy' in incoming()) || incoming().updatedBy == request.auth.uid);
+    }
+
+    function hasValidAuditUpdate() {
+      return incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && (!('createdBy' in existing()) ? !('createdBy' in incoming()) : incoming().createdBy == existing().createdBy);
+    }
+
+    // ---------------------------------------------------------
+    // 3. STANDALONE SCHEMA VALIDATORS (CREATE + UPDATE)
+    // ---------------------------------------------------------
+    function isValidNewsItem(data) {
+      return isValidString(data.title, 1, 200)
+        && isValidString(data.date, 1, 60)
+        && isValidString(data.excerpt, 0, 500)
+        && isValidString(data.content, 0, 20000)
+        && data.category in ['Academics', 'Events', 'Sports', 'Announcements', 'CBC Updates']
+        && isOptionalUrl(data, 'imageUrl', 2048)
+        && isOptionalUrl(data, 'attachmentUrl', 2048)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isValidJobPosting(data) {
+      return isValidString(data.title, 1, 200)
+        && isValidString(data.department, 1, 120)
+        && data.employmentType in ['Full-time', 'Contract', 'Part-time', 'Teaching Practice']
+        && isValidString(data.deadline, 0, 60)
+        && isValidString(data.description, 0, 5000)
+        && data.requirements is list
+        && data.requirements.size() <= 30
+        && (data.requirements.size() == 0 || isValidString(data.requirements[0], 1, 300))
+        && isOptionalUrl(data, 'attachmentUrl', 2048)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isValidBannerAd(data) {
+      return isValidString(data.title, 1, 160)
+        && isOptionalString(data, 'subtitle', 400)
+        && isValidUrl(data.imageUrl, 2048)
+        && isOptionalString(data, 'ctaText', 80)
+        && isOptionalUrl(data, 'ctaLink', 500)
+        && data.active is bool
+        && isValidOrder(data.order)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isValidGalleryItem(data) {
+      return isValidString(data.title, 1, 200)
+        && data.category in ['Events', 'Facilities', 'Sports', 'Academics', 'Student Life']
+        && isValidUrl(data.imageUrl, 2048)
+        && isOptionalString(data, 'caption', 500)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isValidLeadershipProfile(data) {
+      return isValidString(data.name, 1, 160)
+        && isValidString(data.role, 1, 120)
+        && isOptionalString(data, 'title', 160)
+        && isOptionalString(data, 'bio', 3000)
+        && isOptionalString(data, 'quote', 600)
+        && isValidUrl(data.imageUrl, 2048)
+        && isValidOrder(data.order)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isValidHeroSlide(data) {
+      return isOptionalString(data, 'title', 200)
+        && isOptionalString(data, 'subtitle', 500)
+        && isOptionalString(data, 'tag', 80)
+        && isValidUrl(data.image, 2048)
+        && isValidOrder(data.order)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isValidFeaturedVideo(data) {
+      return isValidString(data.title, 1, 200)
+        && isValidUrl(data.youtubeUrl, 500)
+        && isValidString(data.videoId, 1, 32)
+        && data.videoId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isOptionalString(data, 'description', 1000)
+        && data.featured is bool
+        && isValidOrder(data.order)
+        && isOptionalUrl(data, 'thumbnailUrl', 2048)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isOptionalReferenceCode(data, key) {
+      return !(key in data)
+        || (isValidString(data[key], 1, 32) && data[key].matches('^[A-Z0-9-]+$'));
+    }
+
+    function isOptionalChannel(data, key) {
+      return !(key in data)
+        || data[key] in ['whatsapp', 'sms', 'call', 'email'];
+    }
+
+    function isValidContactMessage(data) {
+      return isValidString(data.name, 1, 150)
+        && isValidString(data.email, 3, 254)
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && isOptionalString(data, 'phone', 40)
+        && isOptionalString(data, 'subject', 150)
+        && isValidString(data.message, 1, 5000)
+        && data.status in ['unread', 'read', 'in_progress', 'replied', 'closed']
+        && isOptionalReferenceCode(data, 'referenceCode')
+        && isOptionalChannel(data, 'preferredChannel')
+        && isOptionalString(data, 'studentName', 120)
+        && isOptionalString(data, 'studentGrade', 60)
+        && isOptionalChannel(data, 'repliedVia')
+        && isOptionalString(data, 'handledBy', 254)
+        && isOptionalString(data, 'adminNote', 1000)
+        && isOptionalString(data, 'senderId', 128);
+    }
+
+    function isValidFAQItem(data) {
+      return isValidString(data.question, 1, 500)
+        && isValidString(data.answer, 1, 5000)
+        && data.category in ['General', 'Admissions', 'Academics', 'Boarding & Facilities']
+        && isValidOrder(data.order)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    function isValidUsefulLink(data) {
+      return isValidString(data.title, 1, 200)
+        && isValidUrl(data.url, 2048)
+        && data.category in ['Downloads', 'Portals', 'Circulars', 'KICD/CBC']
+        && isValidOrder(data.order)
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'updatedBy', 128);
+    }
+
+    // ---------------------------------------------------------
+    // 4. HEALTH CHECK DOC (SDK connection check)
+    // ---------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // 5. ADMIN REGISTRY (Read-only for self/admin; server-managed)
+    // ---------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // 6. PUBLIC READ / VERIFIED ADMIN WRITE COLLECTIONS
+    // ---------------------------------------------------------
+    match /news/{newsId} {
+      allow get: if isValidId(newsId);
+      allow list: if true;
+      allow create: if isValidId(newsId)
+        && isAdmin()
+        && isValidNewsItem(incoming())
+        && incoming().keys().hasAll(['title', 'date', 'excerpt', 'content', 'category', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'date', 'excerpt', 'content', 'category', 'imageUrl', 'attachmentUrl', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(newsId)
+        && isAdmin()
+        && isValidNewsItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'excerpt', 'content', 'category', 'imageUrl', 'attachmentUrl', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId);
+      allow list: if true;
+      allow create: if isValidId(jobId)
+        && isAdmin()
+        && isValidJobPosting(incoming())
+        && incoming().keys().hasAll(['title', 'department', 'employmentType', 'deadline', 'description', 'requirements', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'department', 'employmentType', 'deadline', 'description', 'requirements', 'attachmentUrl', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(jobId)
+        && isAdmin()
+        && isValidJobPosting(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'department', 'employmentType', 'deadline', 'description', 'requirements', 'attachmentUrl', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(jobId) && isAdmin();
+    }
+
+    match /banners/{bannerId} {
+      allow get: if isValidId(bannerId) && (isAdmin() || existing().active == true);
+      allow list: if isAdmin() || existing().active == true;
+      allow create: if isValidId(bannerId)
+        && isAdmin()
+        && isValidBannerAd(incoming())
+        && incoming().keys().hasAll(['title', 'imageUrl', 'active', 'order', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'subtitle', 'imageUrl', 'ctaText', 'ctaLink', 'active', 'order', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(bannerId)
+        && isAdmin()
+        && isValidBannerAd(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'imageUrl', 'ctaText', 'ctaLink', 'active', 'order', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(bannerId) && isAdmin();
+    }
+
+    match /gallery/{galleryId} {
+      allow get: if isValidId(galleryId);
+      allow list: if true;
+      allow create: if isValidId(galleryId)
+        && isAdmin()
+        && isValidGalleryItem(incoming())
+        && incoming().keys().hasAll(['title', 'category', 'imageUrl', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'category', 'imageUrl', 'caption', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(galleryId)
+        && isAdmin()
+        && isValidGalleryItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'imageUrl', 'caption', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(galleryId) && isAdmin();
+    }
+
+    match /leadership/{leaderId} {
+      allow get: if isValidId(leaderId);
+      allow list: if true;
+      allow create: if isValidId(leaderId)
+        && isAdmin()
+        && isValidLeadershipProfile(incoming())
+        && incoming().keys().hasAll(['name', 'role', 'imageUrl', 'order', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['name', 'role', 'title', 'bio', 'quote', 'imageUrl', 'order', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(leaderId)
+        && isAdmin()
+        && isValidLeadershipProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'title', 'bio', 'quote', 'imageUrl', 'order', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(leaderId) && isAdmin();
+    }
+
+    match /heroSlides/{slideId} {
+      allow get: if isValidId(slideId);
+      allow list: if true;
+      allow create: if isValidId(slideId)
+        && isAdmin()
+        && isValidHeroSlide(incoming())
+        && incoming().keys().hasAll(['image', 'order', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'subtitle', 'tag', 'image', 'order', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(slideId)
+        && isAdmin()
+        && isValidHeroSlide(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'tag', 'image', 'order', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(slideId) && isAdmin();
+    }
+
+    match /featured_videos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow create: if isValidId(videoId)
+        && isAdmin()
+        && isValidFeaturedVideo(incoming())
+        && incoming().keys().hasAll(['title', 'youtubeUrl', 'videoId', 'featured', 'order', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'youtubeUrl', 'videoId', 'description', 'featured', 'order', 'thumbnailUrl', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(videoId)
+        && isAdmin()
+        && isValidFeaturedVideo(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'youtubeUrl', 'videoId', 'description', 'featured', 'order', 'thumbnailUrl', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId);
+      allow list: if true;
+      allow create: if isValidId(faqId)
+        && isAdmin()
+        && isValidFAQItem(incoming())
+        && incoming().keys().hasAll(['question', 'answer', 'category', 'order', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['question', 'answer', 'category', 'order', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(faqId)
+        && isAdmin()
+        && isValidFAQItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['question', 'answer', 'category', 'order', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(faqId) && isAdmin();
+    }
+
+    match /links/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if true;
+      allow create: if isValidId(linkId)
+        && isAdmin()
+        && isValidUsefulLink(incoming())
+        && incoming().keys().hasAll(['title', 'url', 'category', 'order', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'url', 'category', 'order', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && hasValidAuditCreate();
+      allow update: if isValidId(linkId)
+        && isAdmin()
+        && isValidUsefulLink(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'url', 'category', 'order', 'updatedBy', 'updatedAt'])
+        && hasValidAuditUpdate();
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // 7. PRIVATE CONTACT INQUIRIES (PII)
+    // ---------------------------------------------------------
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && (
+        isAdmin() || (isSignedIn() && 'senderId' in existing() && existing().senderId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().senderId == request.auth.uid);
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().keys().hasAll(['name', 'email', 'message', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly([
+          'name',
+          'email',
+          'phone',
+          'subject',
+          'message',
+          'status',
+          'referenceCode',
+          'preferredChannel',
+          'studentName',
+          'studentGrade',
+          'senderId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().status == 'unread'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (!isSignedIn() && !('senderId' in incoming())) ||
+          (isSignedIn() && 'senderId' in incoming() && incoming().senderId == request.auth.uid)
+        );
+      allow update: if isValidId(messageId)
+        && isAdmin()
+        && isValidContactMessage(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'repliedVia',
+          'handledBy',
+          'adminNote',
+          'repliedAt',
+          'updatedAt'
+        ])
+        && incoming().updatedAt == request.time
+        && (
+          !incoming().diff(existing()).affectedKeys().hasAny(['handledBy'])
+          || incoming().handledBy == request.auth.token.email
+        )
+        && (
+          !incoming().diff(existing()).affectedKeys().hasAny(['repliedAt'])
+          || incoming().repliedAt == request.time
+        );
+      allow delete: if isValidId(messageId) && (
+        isAdmin() || (isSignedIn() && 'senderId' in existing() && existing().senderId == request.auth.uid)
+      );
     }
   }
 }

@@ -7,7 +7,10 @@ export interface NewsItem {
   category: 'Academics' | 'Events' | 'Sports' | 'Announcements' | 'CBC Updates';
   imageUrl?: string;
   attachmentUrl?: string;
+  createdBy?: string;
+  updatedBy?: string;
   createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface JobPosting {
@@ -19,7 +22,10 @@ export interface JobPosting {
   description: string;
   requirements: string[];
   attachmentUrl?: string;
+  createdBy?: string;
+  updatedBy?: string;
   createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface BannerAd {
@@ -31,7 +37,10 @@ export interface BannerAd {
   ctaLink?: string;
   active: boolean;
   order: number;
+  createdBy?: string;
+  updatedBy?: string;
   createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface GalleryItem {
@@ -40,7 +49,10 @@ export interface GalleryItem {
   category: 'Events' | 'Facilities' | 'Sports' | 'Academics' | 'Student Life';
   imageUrl: string;
   caption: string;
+  createdBy?: string;
+  updatedBy?: string;
   createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface LeadershipProfile {
@@ -52,6 +64,10 @@ export interface LeadershipProfile {
   quote: string;
   imageUrl: string;
   order: number;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface FAQItem {
@@ -60,7 +76,14 @@ export interface FAQItem {
   answer: string;
   category: 'General' | 'Admissions' | 'Academics' | 'Boarding & Facilities';
   order: number;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt?: any;
+  updatedAt?: any;
 }
+
+export type EnquiryChannel = 'whatsapp' | 'sms' | 'call' | 'email';
+export type EnquiryStatus = 'unread' | 'read' | 'in_progress' | 'replied' | 'closed';
 
 export interface ContactMessage {
   id: string;
@@ -69,8 +92,18 @@ export interface ContactMessage {
   phone: string;
   subject: string;
   message: string;
-  status: 'unread' | 'read' | 'replied';
+  status: EnquiryStatus;
+  referenceCode?: string;
+  preferredChannel?: EnquiryChannel;
+  studentName?: string;
+  studentGrade?: string;
+  repliedVia?: EnquiryChannel;
+  handledBy?: string;
+  adminNote?: string;
+  repliedAt?: any;
+  senderId?: string;
   createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface UsefulLink {
@@ -79,6 +112,10 @@ export interface UsefulLink {
   url: string;
   category: 'Downloads' | 'Portals' | 'Circulars' | 'KICD/CBC';
   order: number;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface HeroSlide {
@@ -88,6 +125,10 @@ export interface HeroSlide {
   subtitle: string;
   tag: string;
   order?: number;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface FeaturedVideo {
@@ -99,6 +140,8 @@ export interface FeaturedVideo {
   featured?: boolean;
   order?: number;
   thumbnailUrl?: string;
+  createdBy?: string;
+  updatedBy?: string;
   createdAt?: any;
   updatedAt?: any;
 }

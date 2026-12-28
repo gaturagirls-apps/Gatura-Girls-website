@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   auth, 
+  googleProvider,
+  signInWithPopup,
   signInWithEmailAndPassword, 
-  signOut
+  signOut,
+  onAuthStateChanged,
+  User
 } from '../firebase';
 import { 
   newsService, 
@@ -14,9 +18,11 @@ import {
   featuredVideosService, 
   messagesService 
 } from '../services/firebaseService';
-import { NewsItem, JobPosting, BannerAd, GalleryItem, LeadershipProfile, ContactMessage, UsefulLink, HeroSlide, FeaturedVideo } from '../types';
+import { NewsItem, JobPosting, BannerAd, GalleryItem, LeadershipProfile, UsefulLink, HeroSlide, FeaturedVideo } from '../types';
+import { ADMIN_EMAILS, isAuthorizedAdminEmail } from '../utils/validation';
+import { EnquiryDesk } from './EnquiryDesk';
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from '../utils/youtube';
-import { getStoredCloudinaryConfig, saveCloudinaryConfig, uploadToCloudinary, compressImageFileToDataUrl, CloudinaryConfig } from '../utils/cloudinary';
+import { getStoredCloudinaryConfig, saveCloudinaryConfig, uploadToCloudinary, CloudinaryConfig } from '../utils/cloudinary';
 import { 
   ShieldCheck, 
   Lock, 
@@ -61,7 +67,6 @@ interface AdminPanelProps {
   leadership: LeadershipProfile[];
   heroSlides?: HeroSlide[];
   featuredVideos?: FeaturedVideo[];
-  messages: ContactMessage[];
   links: UsefulLink[];
   onRefreshData: (force?: boolean) => void;
   setNews?: React.Dispatch<React.SetStateAction<NewsItem[]>>;
@@ -71,7 +76,6 @@ interface AdminPanelProps {
   setLeadership?: React.Dispatch<React.SetStateAction<LeadershipProfile[]>>;
   setHeroSlides?: React.Dispatch<React.SetStateAction<HeroSlide[]>>;
   setFeaturedVideos?: React.Dispatch<React.SetStateAction<FeaturedVideo[]>>;
-  setMessages?: React.Dispatch<React.SetStateAction<ContactMessage[]>>;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
@@ -84,7 +88,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   leadership,
   heroSlides = [],
   featuredVideos = [],
-  messages,
   links,
   onRefreshData,
   setNews,
@@ -94,12 +97,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   setLeadership,
   setHeroSlides,
   setFeaturedVideos,
-  setMessages
 }) => {
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const hasRefreshedOnOpenRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<'hero' | 'videos' | 'leadership' | 'gallery' | 'banners' | 'news' | 'jobs' | 'messages'>('hero');
 
@@ -126,6 +133,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Custom Toast & Confirmation Dialog state (iframe sandbox safe)
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [confirmModal, setConfirmModal] = useState<{
     title: string;
     message: string;
@@ -133,7 +141,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     onConfirm: () => Promise<void> | void;
   } | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToastType(type);
     setToastMsg(msg);
     setTimeout(() => {
       setToastMsg(null);
@@ -158,13 +167,55 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [isGallerySaving, setIsGallerySaving] = useState<boolean>(false);
 
 
-  React.useEffect(() => {
-    if (isOpen) {
-      onRefreshData(true);
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        setAuthUser(null);
+        setIsAuthenticated(false);
+        setUnreadCount(0);
+        setAuthLoading(false);
+        return;
+      }
+
+      if (!user.emailVerified || !isAuthorizedAdminEmail(user.email)) {
+        setLoginError(
+          `Access denied. Only authorized school administrator accounts (${ADMIN_EMAILS.join(' or ')}) with verified emails can sign in.`
+        );
+        setAuthUser(null);
+        setIsAuthenticated(false);
+        setUnreadCount(0);
+        setAuthLoading(false);
+        try {
+          await signOut(auth);
+        } catch {
+          // ignore sign-out errors
+        }
+        return;
+      }
+
+      setLoginError(null);
+      setAuthUser(user);
+      setIsAuthenticated(true);
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      hasRefreshedOnOpenRef.current = false;
+      return;
     }
-    // onRefreshData is a new function every render; depending on it re-triggered a forced refetch in a loop
+    if (isAuthenticated && !hasRefreshedOnOpenRef.current) {
+      hasRefreshedOnOpenRef.current = true;
+      onRefreshData(true);
+      messagesService
+        .count([{ field: 'status', op: '==', value: 'unread' }])
+        .then((count) => setUnreadCount(count))
+        .catch(() => {});
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, isAuthenticated]);
 
   if (!isOpen) return null;
 
@@ -190,44 +241,60 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setUrl(res.url);
       showToast('Photo uploaded to Cloudinary CDN!');
     } catch (err: any) {
-      alert(`Upload failed: ${err.message}`);
+      showToast(`Upload failed: ${err.message}`, 'error');
     } finally {
       setIsCloudinaryUploading(false);
       setCloudinaryStatusMsg('');
     }
   };
 
-  // Batch Upload photos to Cloudinary and create Firestore Gallery entries
+  // Batch Upload photos to Cloudinary and commit Firestore Gallery entries atomically
   const handleCloudinaryBatchUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     setIsCloudinaryUploading(true);
 
     const fileList: File[] = Array.from(files);
-    let successCount = 0;
+    const itemsToCreate: Array<{ title: string; category: string; imageUrl: string; caption: string }> = [];
+    const dateLabel = new Date().toLocaleDateString();
 
     for (let i = 0; i < fileList.length; i++) {
       const file = fileList[i];
-      setCloudinaryStatusMsg(`Processing photo ${i + 1} of ${fileList.length}: "${file.name}"...`);
-      const cleanTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
+      setCloudinaryStatusMsg(`Uploading photo ${i + 1} of ${fileList.length}: "${file.name}"...`);
+      const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
       const formattedTitle = cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1);
 
       try {
         const res = await uploadToCloudinary(file, cloudinaryConfig.cloudName, cloudinaryConfig.uploadPreset);
-        await galleryService.create({
+        itemsToCreate.push({
           title: formattedTitle,
           category: newGallery.category || 'Academics',
           imageUrl: res.url,
-          caption: `School Gallery • ${new Date().toLocaleDateString()}`
+          caption: `School Gallery • ${dateLabel}`,
         });
-        successCount++;
       } catch (err: any) {
-        alert(`Error processing gallery item ${file.name}: ${err.message}`);
+        showToast(`Error uploading ${file.name}: ${err.message}`, 'error');
       }
     }
+
+    let savedCount = 0;
+    if (itemsToCreate.length > 0) {
+      setCloudinaryStatusMsg(`Saving ${itemsToCreate.length} photo(s) to database...`);
+      try {
+        const ids = await galleryService.batchCreate(itemsToCreate);
+        savedCount = ids.length;
+      } catch (err: any) {
+        console.error('Batch gallery write failed:', err);
+        showToast('Photos uploaded to CDN, but saving them to the database failed.', 'error');
+      }
+    }
+
     setIsCloudinaryUploading(false);
     setCloudinaryStatusMsg('');
-    onRefreshData(true); showToast(`Batch Upload Complete! Added ${successCount} photo(s) to gallery.`);
+    if (savedCount > 0) {
+      onRefreshData(true);
+      showToast(`Batch Upload Complete! Added ${savedCount} photo(s) to gallery.`);
+    }
   };
   // File upload helper routes to Cloudinary single upload
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, setUrl: (val: string) => void) => {
@@ -242,55 +309,97 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     await handleCloudinarySingleUpload(file, setUrl);
   };
 
+  const handleGoogleLogin = async () => {
+    setLoginError(null);
+    setAuthSubmitting(true);
+    try {
+      const credential = await signInWithPopup(auth, googleProvider);
+      const user = credential.user;
+      if (!user.emailVerified || !isAuthorizedAdminEmail(user.email)) {
+        await signOut(auth);
+        setLoginError(
+          `Access denied. Only ${ADMIN_EMAILS.join(' and ')} are authorized administrators.`
+        );
+      }
+    } catch (err: any) {
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        setLoginError('Google sign-in could not be completed. Please try again.');
+      }
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
 
-    if (password === 'admin123' || password === 'gatura2027') {
-      setIsAuthenticated(true);
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!isAuthorizedAdminEmail(trimmedEmail)) {
+      setLoginError(
+        `Access denied. Only ${ADMIN_EMAILS.join(' and ')} are authorized administrators.`
+      );
       return;
     }
 
+    setAuthSubmitting(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      setIsAuthenticated(true);
-    } catch (err: any) {
-      setLoginError('Invalid credentials. (Demo passkey: admin123 or gatura2027)');
+      const credential = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+      if (!credential.user.emailVerified) {
+        await signOut(auth);
+        setLoginError('Your email address must be verified before accessing the admin console.');
+      }
+    } catch {
+      setLoginError('Invalid email or password. Please use an authorized administrator account.');
+    } finally {
+      setAuthSubmitting(false);
     }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // ignore
+    }
+    setIsAuthenticated(false);
+    setAuthUser(null);
+    setUnreadCount(0);
+    setEmail('');
+    setPassword('');
+    setLoginError(null);
   };
 
   // 1. Add Hero Slide
   const handleAddHero = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newHero.image) {
-      alert('Please upload an image or provide an image URL for the hero slide.');
+      showToast('Please upload an image or provide an image URL for the hero slide.', 'error');
       return;
     }
-    const id = `hero_${Date.now()}`;
-    const newSlide: HeroSlide = {
-      id,
-      title: newHero.title,
-      subtitle: newHero.subtitle,
-      tag: newHero.tag,
-      image: newHero.image,
-      order: heroSlides.length + 1
-    };
-
-    if (setHeroSlides) {
-      setHeroSlides(prev => [...prev, newSlide]);
-    }
-
+    const order = heroSlides.length + 1;
     try {
-      await heroSlidesService.create({
+      const id = await heroSlidesService.create({
         ...newHero,
-        order: heroSlides.length + 1
+        order
       });
+      const newSlide: HeroSlide = {
+        id,
+        title: newHero.title,
+        subtitle: newHero.subtitle,
+        tag: newHero.tag,
+        image: newHero.image,
+        order
+      };
+      if (setHeroSlides) {
+        setHeroSlides(prev => [...prev, newSlide]);
+      }
+      setNewHero({ title: '', subtitle: '', tag: 'Senior Secondary', image: '' });
+      showToast('New Hero photo slide published successfully!');
     } catch (err) {
-      console.log('Firestore offline mode fallback');
+      console.error('Failed to add hero slide:', err);
+      showToast('Could not save hero slide. Please confirm you are signed in as an authorized admin.', 'error');
     }
-
-    setNewHero({ title: '', subtitle: '', tag: 'Senior Secondary', image: '' });
-    showToast('New Hero photo slide published successfully!');
   };
 
   const handleDeleteHero = (id: string) => {
@@ -299,15 +408,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete this Hero photo slide from the website?',
       actionLabel: 'Yes, Delete Slide',
       onConfirm: async () => {
-        if (setHeroSlides) {
-          setHeroSlides(prev => prev.filter(h => h.id !== id));
-        }
         try {
           await heroSlidesService.delete(id);
+          if (setHeroSlides) {
+            setHeroSlides(prev => prev.filter(h => h.id !== id));
+          }
+          showToast('Hero slide deleted successfully.');
         } catch (err) {
-          console.log('Firestore offline mode fallback');
+          console.error('Failed to delete hero slide:', err);
+          showToast('Could not delete hero slide from Firestore.', 'error');
         }
-        showToast('Hero slide deleted successfully.');
       }
     });
   };
@@ -350,14 +460,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       thumbnailUrl
     };
 
-    if (setFeaturedVideos) {
-      if (isEditingVideo && videoForm.id) {
-        setFeaturedVideos(prev => prev.map(v => v.id === videoForm.id ? videoObj : v));
-      } else {
-        setFeaturedVideos(prev => [...prev, videoObj]);
-      }
-    }
-
     try {
       if (isEditingVideo && videoForm.id) {
         await featuredVideosService.update(videoForm.id, {
@@ -369,9 +471,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           order: orderVal,
           thumbnailUrl
         });
+        if (setFeaturedVideos) {
+          setFeaturedVideos(prev => prev.map(v => v.id === videoForm.id ? videoObj : v));
+        }
         showToast('Featured video updated successfully!');
       } else {
-        await featuredVideosService.create({
+        const createdId = await featuredVideosService.create({
           title: videoForm.title.trim(),
           youtubeUrl: formattedUrl,
           videoId,
@@ -380,12 +485,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           order: orderVal,
           thumbnailUrl
         });
+        if (setFeaturedVideos) {
+          setFeaturedVideos(prev => [...prev, { ...videoObj, id: createdId }]);
+        }
         showToast('New featured video added to playlist!');
       }
-    } catch (err) {
-      console.log('Firestore offline mode fallback:', err);
-    } finally {
-      setIsVideoSaving(false);
       setVideoForm({
         title: '',
         youtubeUrl: '',
@@ -395,6 +499,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         thumbnailUrl: ''
       });
       setIsEditingVideo(false);
+    } catch (err) {
+      console.error('Failed to save featured video:', err);
+      showToast('Could not save featured video to Firestore.', 'error');
+    } finally {
+      setIsVideoSaving(false);
     }
   };
 
@@ -417,15 +526,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: `Are you sure you want to delete "${title}" from featured videos playlist?`,
       actionLabel: 'Yes, Delete Video',
       onConfirm: async () => {
-        if (setFeaturedVideos) {
-          setFeaturedVideos(prev => prev.filter(v => v.id !== id));
-        }
         try {
           await featuredVideosService.delete(id);
+          if (setFeaturedVideos) {
+            setFeaturedVideos(prev => prev.filter(v => v.id !== id));
+          }
+          showToast('Video removed from playlist.');
         } catch (err) {
-          console.log('Firestore offline mode fallback');
+          console.error('Failed to delete featured video:', err);
+          showToast('Could not delete featured video from Firestore.', 'error');
         }
-        showToast('Video removed from playlist.');
       }
     });
   };
@@ -446,27 +556,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAddLeader = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLeader.imageUrl) {
-      showToast('Please upload a profile photo or enter a photo URL.');
+      showToast('Please upload a profile photo or enter a photo URL.', 'error');
       return;
     }
-    const leaderObj: LeadershipProfile = {
-      id: `leader_${Date.now()}`,
-      ...newLeader,
-      order: leadership.length + 1
-    };
-    if (setLeadership) {
-      setLeadership(prev => [...prev, leaderObj]);
-    }
+    const order = leadership.length + 1;
     try {
-      await leadershipService.create({
+      const id = await leadershipService.create({
         ...newLeader,
-        order: leadership.length + 1
+        order
       });
+      const leaderObj: LeadershipProfile = {
+        id,
+        ...newLeader,
+        order
+      };
+      if (setLeadership) {
+        setLeadership(prev => [...prev, leaderObj]);
+      }
+      setNewLeader({ name: '', role: '', title: '', bio: '', quote: '', imageUrl: '' });
+      showToast('Leadership profile & photo published!');
     } catch (err) {
-      console.log('Firestore offline mode fallback');
+      console.error('Failed to add leadership profile:', err);
+      showToast('Could not save leadership profile to Firestore.', 'error');
     }
-    setNewLeader({ name: '', role: '', title: '', bio: '', quote: '', imageUrl: '' });
-    showToast('Leadership profile & photo published!');
   };
 
   const handleDeleteLeader = (id: string) => {
@@ -475,15 +587,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete this leadership profile and photo?',
       actionLabel: 'Yes, Delete Profile',
       onConfirm: async () => {
-        if (setLeadership) {
-          setLeadership(prev => prev.filter(l => l.id !== id));
-        }
         try {
           await leadershipService.delete(id);
+          if (setLeadership) {
+            setLeadership(prev => prev.filter(l => l.id !== id));
+          }
+          showToast('Leadership profile deleted.');
         } catch (err) {
-          console.log('Firestore offline mode fallback');
+          console.error('Failed to delete leadership profile:', err);
+          showToast('Could not delete leadership profile from Firestore.', 'error');
         }
-        showToast('Leadership profile deleted.');
       }
     });
   };
@@ -492,24 +605,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAddNews = async (e: React.FormEvent) => {
     e.preventDefault();
     const dateStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    const newsObj: NewsItem = {
-      id: `news_${Date.now()}`,
-      ...newNews,
-      date: dateStr
-    };
-    if (setNews) {
-      setNews(prev => [newsObj, ...prev]);
-    }
     try {
-      await newsService.create({
+      const id = await newsService.create({
         ...newNews,
         date: dateStr
       });
+      const newsObj: NewsItem = {
+        id,
+        ...newNews,
+        date: dateStr
+      };
+      if (setNews) {
+        setNews(prev => [newsObj, ...prev]);
+      }
+      setNewNews({ title: '', excerpt: '', content: '', category: 'Academics', imageUrl: '' });
+      showToast('News article & photo published!');
     } catch (err) {
-      console.log('Firestore offline mode fallback');
+      console.error('Failed to publish news:', err);
+      showToast('Could not publish news article to Firestore.', 'error');
     }
-    setNewNews({ title: '', excerpt: '', content: '', category: 'Academics', imageUrl: '' });
-    showToast('News article & photo published!');
   };
 
   const handleDeleteNews = (id: string) => {
@@ -518,15 +632,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete this news article from the noticeboard?',
       actionLabel: 'Yes, Delete Article',
       onConfirm: async () => {
-        if (setNews) {
-          setNews(prev => prev.filter(n => n.id !== id));
-        }
         try {
           await newsService.delete(id);
+          if (setNews) {
+            setNews(prev => prev.filter(n => n.id !== id));
+          }
+          showToast('News article deleted.');
         } catch (err) {
-          console.log('Firestore offline mode fallback');
+          console.error('Failed to delete news article:', err);
+          showToast('Could not delete news article from Firestore.', 'error');
         }
-        showToast('News article deleted.');
       }
     });
   };
@@ -535,20 +650,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAddJob = async (e: React.FormEvent) => {
     e.preventDefault();
     const requirements = newJob.requirementsStr.split('\n').filter(r => r.trim() !== '');
-    const jobObj: JobPosting = {
-      id: `job_${Date.now()}`,
-      title: newJob.title,
-      department: newJob.department,
-      employmentType: newJob.employmentType,
-      deadline: newJob.deadline,
-      description: newJob.description,
-      requirements
-    };
-    if (setJobs) {
-      setJobs(prev => [...prev, jobObj]);
-    }
     try {
-      await jobsService.create({
+      const id = await jobsService.create({
         title: newJob.title,
         department: newJob.department,
         employmentType: newJob.employmentType,
@@ -556,11 +659,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         description: newJob.description,
         requirements
       });
+      const jobObj: JobPosting = {
+        id,
+        title: newJob.title,
+        department: newJob.department,
+        employmentType: newJob.employmentType,
+        deadline: newJob.deadline,
+        description: newJob.description,
+        requirements
+      };
+      if (setJobs) {
+        setJobs(prev => [jobObj, ...prev]);
+      }
+      setNewJob({ title: '', department: '', employmentType: 'Full-time', deadline: '', description: '', requirementsStr: '' });
+      showToast('Job vacancy published!');
     } catch (err) {
-      console.log('Firestore offline mode fallback');
+      console.error('Failed to publish job:', err);
+      showToast('Could not publish job vacancy to Firestore.', 'error');
     }
-    setNewJob({ title: '', department: '', employmentType: 'Full-time', deadline: '', description: '', requirementsStr: '' });
-    showToast('Job vacancy published!');
   };
 
   const handleDeleteJob = (id: string) => {
@@ -569,15 +685,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete this job vacancy posting?',
       actionLabel: 'Yes, Remove Job',
       onConfirm: async () => {
-        if (setJobs) {
-          setJobs(prev => prev.filter(j => j.id !== id));
-        }
         try {
           await jobsService.delete(id);
+          if (setJobs) {
+            setJobs(prev => prev.filter(j => j.id !== id));
+          }
+          showToast('Job vacancy removed.');
         } catch (err) {
-          console.log('Firestore offline mode fallback');
+          console.error('Failed to delete job:', err);
+          showToast('Could not delete job vacancy from Firestore.', 'error');
         }
-        showToast('Job vacancy removed.');
       }
     });
   };
@@ -586,29 +703,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAddBanner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBanner.imageUrl) {
-      showToast('Please select or paste a banner image URL.');
+      showToast('Please select or paste a banner image URL.', 'error');
       return;
     }
-    const bannerObj: BannerAd = {
-      id: `banner_${Date.now()}`,
-      ...newBanner,
-      active: true,
-      order: banners.length + 1
-    };
-    if (setBanners) {
-      setBanners(prev => [...prev, bannerObj]);
-    }
+    const order = banners.length + 1;
     try {
-      await bannersService.create({
+      const id = await bannersService.create({
         ...newBanner,
         active: true,
-        order: banners.length + 1
+        order
       });
+      const bannerObj: BannerAd = {
+        id,
+        ...newBanner,
+        active: true,
+        order
+      };
+      if (setBanners) {
+        setBanners(prev => [...prev, bannerObj]);
+      }
+      setNewBanner({ title: '', subtitle: '', imageUrl: '', ctaText: 'Explore Pathways', ctaLink: '#about' });
+      showToast('Promotional banner added!');
     } catch (err) {
-      console.log('Firestore offline mode fallback');
+      console.error('Failed to add banner:', err);
+      showToast('Could not save banner to Firestore.', 'error');
     }
-    setNewBanner({ title: '', subtitle: '', imageUrl: '', ctaText: 'Explore Pathways', ctaLink: '#about' });
-    showToast('Promotional banner added!');
   };
 
   const handleDeleteBanner = (id: string) => {
@@ -617,15 +736,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete this promotional banner?',
       actionLabel: 'Yes, Remove Banner',
       onConfirm: async () => {
-        if (setBanners) {
-          setBanners(prev => prev.filter(b => b.id !== id));
-        }
         try {
           await bannersService.delete(id);
+          if (setBanners) {
+            setBanners(prev => prev.filter(b => b.id !== id));
+          }
+          showToast('Promotional banner removed.');
         } catch (err) {
-          console.log('Firestore offline mode fallback');
+          console.error('Failed to delete banner:', err);
+          showToast('Could not delete banner from Firestore.', 'error');
         }
-        showToast('Promotional banner removed.');
       }
     });
   };
@@ -634,34 +754,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleAddGallery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGallery.imageUrl) {
-      showToast('Please upload an image file or provide an image URL.');
+      showToast('Please upload an image file or provide an image URL.', 'error');
       return;
     }
-    const galleryObj: GalleryItem = {
-      id: `gallery_${Date.now()}`,
-      ...newGallery
-    };
-    if (setGallery) {
-      setGallery(prev => [galleryObj, ...prev]);
-    }
     try {
-      await galleryService.create({
+      const id = await galleryService.create({
         ...newGallery
       });
+      const galleryObj: GalleryItem = {
+        id,
+        ...newGallery
+      };
+      if (setGallery) {
+        setGallery(prev => [galleryObj, ...prev]);
+      }
+      setNewGallery({ title: '', category: 'Academics', imageUrl: '', caption: '' });
+      showToast('Photo added to campus gallery!');
     } catch (err) {
-      console.log('Firestore offline mode fallback');
+      console.error('Failed to add gallery photo:', err);
+      showToast('Could not save gallery photo to Firestore.', 'error');
     }
-    setNewGallery({ title: '', category: 'Academics', imageUrl: '', caption: '' });
-    showToast('Photo added to campus gallery!');
   };
 
   const handleUpdateGallery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingGalleryItem) return;
     setIsGallerySaving(true);
-    if (setGallery) {
-      setGallery(prev => prev.map(g => g.id === editingGalleryItem.id ? editingGalleryItem : g));
-    }
     try {
       await galleryService.update(editingGalleryItem.id, {
         title: editingGalleryItem.title,
@@ -669,12 +787,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         imageUrl: editingGalleryItem.imageUrl,
         caption: editingGalleryItem.caption || ''
       });
-    } catch (err) {
-      console.log('Firestore offline mode fallback');
-    } finally {
-      setIsGallerySaving(false);
+      if (setGallery) {
+        setGallery(prev => prev.map(g => g.id === editingGalleryItem.id ? editingGalleryItem : g));
+      }
       setEditingGalleryItem(null);
       showToast('Gallery photo details updated successfully!');
+    } catch (err) {
+      console.error('Failed to update gallery photo:', err);
+      showToast('Could not update gallery photo in Firestore.', 'error');
+    } finally {
+      setIsGallerySaving(false);
     }
   };
 
@@ -684,52 +806,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to remove this photo from the campus gallery?',
       actionLabel: 'Yes, Delete Photo',
       onConfirm: async () => {
-        if (setGallery) {
-          setGallery(prev => prev.filter(g => g.id !== id));
-        }
         try {
           await galleryService.delete(id);
+          if (setGallery) {
+            setGallery(prev => prev.filter(g => g.id !== id));
+          }
+          showToast('Gallery photo deleted.');
         } catch (err) {
-          console.log('Firestore offline mode fallback');
+          console.error('Failed to delete gallery photo:', err);
+          showToast('Could not delete gallery photo from Firestore.', 'error');
         }
-        showToast('Gallery photo deleted.');
       }
     });
   };
 
-  const handleDeleteMessage = (id: string) => {
+  const handleConfirmDeleteEnquiry = (id: string, onConfirm: () => Promise<void>) => {
     setConfirmModal({
-      title: 'Delete Contact Message',
-      message: 'Are you sure you want to delete this contact inquiry message?',
-      actionLabel: 'Yes, Delete Message',
-      onConfirm: async () => {
-        if (setMessages) {
-          setMessages(prev => prev.filter(m => m.id !== id));
-        }
-        try {
-          await messagesService.delete(id);
-        } catch (err) {
-          console.log('Firestore offline mode fallback');
-        }
-        showToast('Inquiry message deleted.');
-      }
+      title: 'Delete Parent Enquiry',
+      message: 'Are you sure you want to permanently delete this parent enquiry?',
+      actionLabel: 'Yes, Delete Enquiry',
+      onConfirm,
     });
   };
 
-  // --- WIPE ALL DUMMY ITEMS HANDLERS ---
+  // --- WIPE ALL DUMMY ITEMS HANDLERS (batched deletes up to 500 per commit) ---
   const handleClearAllGallery = () => {
     setConfirmModal({
       title: 'Wipe All Campus Gallery Photos',
       message: 'Are you sure you want to delete ALL photos in the Campus Gallery to start completely fresh?',
       actionLabel: 'Yes, Clear All Gallery Photos',
       onConfirm: async () => {
-        if (setGallery) setGallery([]);
         try {
           await galleryService.clearAll();
+          if (setGallery) setGallery([]);
+          showToast('All gallery photos have been cleared.');
         } catch (e) {
-          console.log('Error clearing gallery docs:', e);
+          console.error('Error clearing gallery docs:', e);
+          showToast('Failed to clear gallery photos.', 'error');
         }
-        showToast('All gallery photos have been cleared.');
       }
     });
   };
@@ -740,13 +854,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete ALL Hero photos?',
       actionLabel: 'Yes, Clear All Hero Slides',
       onConfirm: async () => {
-        if (setHeroSlides) setHeroSlides([]);
         try {
           await heroSlidesService.clearAll();
+          if (setHeroSlides) setHeroSlides([]);
+          showToast('All hero slides cleared.');
         } catch (e) {
-          console.log('Error clearing hero docs:', e);
+          console.error('Error clearing hero docs:', e);
+          showToast('Failed to clear hero slides.', 'error');
         }
-        showToast('All hero slides cleared.');
       }
     });
   };
@@ -757,13 +872,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete ALL Leadership profiles?',
       actionLabel: 'Yes, Clear All Leadership Profiles',
       onConfirm: async () => {
-        if (setLeadership) setLeadership([]);
         try {
           await leadershipService.clearAll();
+          if (setLeadership) setLeadership([]);
+          showToast('All leadership profiles cleared.');
         } catch (e) {
-          console.log('Error clearing leadership docs:', e);
+          console.error('Error clearing leadership docs:', e);
+          showToast('Failed to clear leadership profiles.', 'error');
         }
-        showToast('All leadership profiles cleared.');
       }
     });
   };
@@ -774,13 +890,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete ALL promotional banners?',
       actionLabel: 'Yes, Clear All Banners',
       onConfirm: async () => {
-        if (setBanners) setBanners([]);
         try {
           await bannersService.clearAll();
+          if (setBanners) setBanners([]);
+          showToast('All banners cleared.');
         } catch (e) {
-          console.log('Error clearing banner docs:', e);
+          console.error('Error clearing banner docs:', e);
+          showToast('Failed to clear banners.', 'error');
         }
-        showToast('All banners cleared.');
       }
     });
   };
@@ -791,13 +908,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete ALL news articles?',
       actionLabel: 'Yes, Clear All News Posts',
       onConfirm: async () => {
-        if (setNews) setNews([]);
         try {
           await newsService.clearAll();
+          if (setNews) setNews([]);
+          showToast('All news articles cleared.');
         } catch (e) {
-          console.log('Error clearing news docs:', e);
+          console.error('Error clearing news docs:', e);
+          showToast('Failed to clear news articles.', 'error');
         }
-        showToast('All news articles cleared.');
       }
     });
   };
@@ -808,13 +926,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete ALL job postings?',
       actionLabel: 'Yes, Clear All Job Postings',
       onConfirm: async () => {
-        if (setJobs) setJobs([]);
         try {
           await jobsService.clearAll();
+          if (setJobs) setJobs([]);
+          showToast('All job postings cleared.');
         } catch (e) {
-          console.log('Error clearing job docs:', e);
+          console.error('Error clearing job docs:', e);
+          showToast('Failed to clear job postings.', 'error');
         }
-        showToast('All job postings cleared.');
       }
     });
   };
@@ -825,13 +944,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       message: 'Are you sure you want to delete ALL featured videos?',
       actionLabel: 'Yes, Clear All Videos',
       onConfirm: async () => {
-        if (setFeaturedVideos) setFeaturedVideos([]);
         try {
           await featuredVideosService.clearAll();
+          if (setFeaturedVideos) setFeaturedVideos([]);
+          showToast('All featured videos cleared.');
         } catch (e) {
-          console.log('Error clearing video docs:', e);
+          console.error('Error clearing video docs:', e);
+          showToast('Failed to clear featured videos.', 'error');
         }
-        showToast('All featured videos cleared.');
       }
     });
   };
@@ -840,7 +960,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
       {/* Floating Toast Notification */}
       {toastMsg && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-6 py-3 rounded-2xl bg-emerald-600 text-white font-extrabold text-xs sm:text-sm shadow-md flex items-center space-x-2 animate-bounce border border-emerald-400">
+        <div
+          className={`fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-6 py-3 rounded-2xl text-white font-extrabold text-xs sm:text-sm shadow-md flex items-center space-x-2 border ${
+            toastType === 'error'
+              ? 'bg-red-600 border-red-400'
+              : 'bg-emerald-600 border-emerald-400'
+          }`}
+        >
           <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
           <span>{toastMsg}</span>
         </div>
@@ -922,67 +1048,100 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
 
             {isAuthenticated && (
-              <button
-                onClick={() => setIsAuthenticated(false)}
-                className="flex items-center space-x-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-red-500/20 text-slate-600 dark:text-slate-300 hover:text-red-400 text-xs font-semibold"
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
+              <div className="flex items-center space-x-2">
+                {authUser?.email && (
+                  <span className="hidden md:inline-block px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[11px] font-semibold">
+                    {authUser.email}
+                  </span>
+                )}
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center space-x-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-red-500/20 text-slate-600 dark:text-slate-300 hover:text-red-400 text-xs font-semibold"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span className="hidden sm:inline">Logout</span>
+                </button>
+              </div>
             )}
-            <button onClick={onClose} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-white">
+            <button onClick={onClose} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
         {/* LOGIN FORM IF NOT AUTHENTICATED */}
-        {!isAuthenticated ? (
+        {authLoading ? (
+          <div className="py-16 flex flex-col items-center justify-center space-y-3 text-slate-500 dark:text-slate-400">
+            <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
+            <p className="text-xs font-semibold">Verifying administrator session...</p>
+          </div>
+        ) : !isAuthenticated ? (
           <div className="max-w-md mx-auto py-8 space-y-6 text-center">
             <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-emerald-500/30 flex items-center justify-center mx-auto">
               <Lock className="w-8 h-8" />
             </div>
             <div className="space-y-1">
               <h4 className="text-2xl font-bold text-slate-900 dark:text-white">Administrator Login</h4>
-              <p className="text-xs text-slate-600 dark:text-slate-500 dark:text-slate-400">Enter administration credentials or demo passkey to update website photos</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Restricted to authorized school administrator accounts only.
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs text-center font-medium">
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={authSubmitting}
+              onClick={handleGoogleLogin}
+              className="w-full py-3 px-4 rounded-xl bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm shadow-sm flex items-center justify-center space-x-2 transition-colors disabled:opacity-60"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>{authSubmitting ? 'Signing in...' : 'Sign in with Google'}</span>
+            </button>
+
+            <div className="relative flex items-center justify-center">
+              <div className="border-t border-slate-300 dark:border-slate-800 w-full" />
+              <span className="px-3 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 shrink-0">
+                or email &amp; password
+              </span>
+              <div className="border-t border-slate-300 dark:border-slate-800 w-full" />
             </div>
 
             <form onSubmit={handleLogin} className="space-y-4 text-left">
-              {loginError && (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs text-center font-medium">
-                  {loginError}
-                </div>
-              )}
-
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Admin Email</label>
+                <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Authorized Admin Email *</label>
                 <input
                   type="email"
+                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@stteresagaturagirls.sc.ke"
+                  placeholder="Enter authorized administrator email"
                   className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-emerald-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Password / Access Key *</label>
+                <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Password *</label>
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password (e.g. admin123)"
+                  placeholder="Enter your password"
                   className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-emerald-500"
                 />
-                <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-1">Hint: Demo Passkey is <strong>admin123</strong> or <strong>gatura2027</strong></p>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm shadow-emerald-500/20"
+                disabled={authSubmitting}
+                className="w-full py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-sm shadow-sm shadow-emerald-500/20"
               >
-                Authenticate & Access Dashboard
+                {authSubmitting ? 'Authenticating...' : 'Sign In'}
               </button>
             </form>
           </div>
@@ -1128,7 +1287,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 }`}
               >
                 <MessageSquare className="w-4 h-4" />
-                <span>Inquiries ({messages.length})</span>
+                <span>Inquiries</span>
+                {unreadCount > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold leading-none ${
+                      activeTab === 'messages'
+                        ? 'bg-white text-emerald-700'
+                        : 'bg-amber-500 text-slate-950'
+                    }`}
+                  >
+                    {unreadCount}
+                  </span>
+                )}
               </button>
             </div>
 
@@ -2404,34 +2574,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             )}
 
-            {/* TAB: MESSAGES */}
+            {/* TAB: MESSAGES (Smart WhatsApp & SMS Enquiry Desk) */}
             {activeTab === 'messages' && (
-              <div className="space-y-4 max-h-[500px] overflow-y-auto">
-                <h4 className="text-xs font-bold uppercase text-slate-600 dark:text-slate-500 dark:text-slate-400">Incoming Contact Inquiries ({messages.length})</h4>
-                {messages.length === 0 ? (
-                  <p className="text-sm text-slate-600">No contact messages received yet.</p>
-                ) : (
-                  messages.map((msg) => (
-                    <div key={msg.id} className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-emerald-700 dark:text-emerald-400">{msg.name} ({msg.email} • {msg.phone || 'No Phone'})</span>
-                        <div className="flex items-center space-x-2">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px]">{msg.subject || 'General'}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteMessage(msg.id)}
-                            className="p-1 rounded bg-red-600 hover:bg-red-700 text-white ml-2"
-                            title="Delete Contact Inquiry"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                      <p className="text-sm text-slate-800 dark:text-slate-200">{msg.message}</p>
-                    </div>
-                  ))
-                )}
-              </div>
+              <EnquiryDesk
+                onUnreadCountChange={setUnreadCount}
+                showToast={showToast}
+                onConfirmDelete={handleConfirmDeleteEnquiry}
+              />
             )}
 
           </div>

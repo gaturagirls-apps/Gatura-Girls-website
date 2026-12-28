@@ -1,89 +1,276 @@
 {
-  "collections": {
-    "news": {
-      "title": "string",
-      "date": "string",
-      "excerpt": "string",
-      "content": "string",
-      "category": "string",
-      "imageUrl": "string",
-      "attachmentUrl": "string",
-      "createdAt": "timestamp"
+  "entities": {
+    "NewsItem": {
+      "title": "News Item",
+      "description": "Public school news articles, announcements, and CBC updates.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "excerpt": { "type": "string", "maxLength": 500 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "category": {
+          "type": "string",
+          "enum": ["Academics", "Events", "Sports", "Announcements", "CBC Updates"]
+        },
+        "imageUrl": { "type": "string", "maxLength": 2048 },
+        "attachmentUrl": { "type": "string", "maxLength": 2048 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "excerpt", "content", "category", "createdAt", "updatedAt"]
     },
-    "jobs": {
-      "title": "string",
-      "department": "string",
-      "employmentType": "string",
-      "deadline": "string",
-      "description": "string",
-      "requirements": "array",
-      "attachmentUrl": "string",
-      "createdAt": "timestamp"
+    "JobPosting": {
+      "title": "Job Posting",
+      "description": "Public career and vacancy postings for the school.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "employmentType": {
+          "type": "string",
+          "enum": ["Full-time", "Contract", "Part-time", "Teaching Practice"]
+        },
+        "deadline": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "requirements": { "type": "array", "description": "Up to 30 short requirement strings." },
+        "attachmentUrl": { "type": "string", "maxLength": 2048 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "department", "employmentType", "deadline", "description", "requirements", "createdAt", "updatedAt"]
     },
-    "banners": {
-      "title": "string",
-      "subtitle": "string",
-      "imageUrl": "string",
-      "ctaText": "string",
-      "ctaLink": "string",
-      "active": "boolean",
-      "order": "number",
-      "createdAt": "timestamp"
+    "BannerAd": {
+      "title": "Banner Ad",
+      "description": "Promotional announcement banners displayed on the home page.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 400 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "ctaText": { "type": "string", "maxLength": 80 },
+        "ctaLink": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "imageUrl", "active", "order", "createdAt", "updatedAt"]
     },
-    "gallery": {
-      "title": "string",
-      "category": "string",
-      "imageUrl": "string",
-      "caption": "string",
-      "createdAt": "timestamp"
+    "GalleryItem": {
+      "title": "Gallery Item",
+      "description": "Campus life photographs hosted on external CDN (Cloudinary).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": ["Events", "Facilities", "Sports", "Academics", "Student Life"]
+        },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "imageUrl", "createdAt", "updatedAt"]
     },
-    "leadership": {
-      "name": "string",
-      "role": "string",
-      "bio": "string",
-      "quote": "string",
-      "imageUrl": "string",
-      "order": "number"
+    "LeadershipProfile": {
+      "title": "Leadership Profile",
+      "description": "School administration and leadership profiles.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 160 },
+        "bio": { "type": "string", "maxLength": 3000 },
+        "quote": { "type": "string", "maxLength": 600 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "imageUrl", "order", "createdAt", "updatedAt"]
     },
-    "faqs": {
-      "question": "string",
-      "answer": "string",
-      "category": "string",
-      "order": "number"
+    "HeroSlide": {
+      "title": "Hero Slide",
+      "description": "Featured photograph slides displayed in the Hero section.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 500 },
+        "tag": { "type": "string", "maxLength": 80 },
+        "image": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["image", "order", "createdAt", "updatedAt"]
     },
-    "messages": {
-      "name": "string",
-      "email": "string",
-      "phone": "string",
-      "subject": "string",
-      "message": "string",
-      "status": "string",
-      "createdAt": "timestamp"
+    "FeaturedVideo": {
+      "title": "Featured Video",
+      "description": "Curated YouTube videos showcased on the school website.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "youtubeUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "featured": { "type": "boolean" },
+        "order": { "type": "number" },
+        "thumbnailUrl": { "type": "string", "maxLength": 2048 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "youtubeUrl", "videoId", "featured", "order", "createdAt", "updatedAt"]
     },
-    "links": {
-      "title": "string",
-      "url": "string",
-      "category": "string",
-      "order": "number"
+    "ContactMessage": {
+      "title": "Contact Message",
+      "description": "Private parent/visitor enquiry submitted via the Contact Form. Contains PII; readable only by authorized admins (gaturagirls@gmail.com, frankmuthomi30@gmail.com) or the authenticated sender.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "status": {
+          "type": "string",
+          "enum": ["unread", "read", "in_progress", "replied", "closed"]
+        },
+        "referenceCode": { "type": "string", "maxLength": 32, "pattern": "^[A-Z0-9-]+$" },
+        "preferredChannel": {
+          "type": "string",
+          "enum": ["whatsapp", "sms", "call", "email"]
+        },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentGrade": { "type": "string", "maxLength": 60 },
+        "repliedVia": {
+          "type": "string",
+          "enum": ["whatsapp", "sms", "call", "email"]
+        },
+        "handledBy": { "type": "string", "maxLength": 254 },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "repliedAt": { "type": "string", "format": "date-time" },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "status", "createdAt", "updatedAt"]
     },
-    "heroSlides": {
-      "title": "string",
-      "subtitle": "string",
-      "tag": "string",
-      "image": "string",
-      "order": "number",
-      "createdAt": "timestamp"
+    "FAQItem": {
+      "title": "FAQ Item",
+      "description": "Frequently asked questions (currently seeded statically in client; secured for admin management if persisted).",
+      "type": "object",
+      "properties": {
+        "question": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "answer": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "category": {
+          "type": "string",
+          "enum": ["General", "Admissions", "Academics", "Boarding & Facilities"]
+        },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["question", "answer", "category", "order", "createdAt", "updatedAt"]
     },
-    "featured_videos": {
-      "title": "string",
-      "youtubeUrl": "string",
-      "videoId": "string",
-      "description": "string",
-      "featured": "boolean",
-      "order": "number",
-      "thumbnailUrl": "string",
-      "createdAt": "timestamp",
-      "updatedAt": "timestamp"
+    "UsefulLink": {
+      "title": "Useful Link",
+      "description": "Official downloads and circular links (currently seeded statically in client; secured for admin management if persisted).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "category": {
+          "type": "string",
+          "enum": ["Downloads", "Portals", "Circulars", "KICD/CBC"]
+        },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "url", "category", "order", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Server-managed allowlist of administrator UIDs. Client writes are strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsItem" },
+      "description": "Public school news posts; writable only by verified admins."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobPosting" },
+      "description": "Public school job postings; writable only by verified admins."
+    },
+    "/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/BannerAd" },
+      "description": "Promotional announcement banners; public reads filtered to active banners, writable only by verified admins."
+    },
+    "/gallery/{galleryId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Campus gallery photo metadata; writable only by verified admins."
+    },
+    "/leadership/{leaderId}": {
+      "schema": { "$ref": "#/entities/LeadershipProfile" },
+      "description": "Leadership profiles; writable only by verified admins."
+    },
+    "/heroSlides/{slideId}": {
+      "schema": { "$ref": "#/entities/HeroSlide" },
+      "description": "Hero slideshow images; writable only by verified admins."
+    },
+    "/featured_videos/{videoId}": {
+      "schema": { "$ref": "#/entities/FeaturedVideo" },
+      "description": "Featured YouTube videos; writable only by verified admins."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Private contact inquiries (PII). Public create with forced unread status; read/list restricted to admins or the authenticated sender."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FAQItem" },
+      "description": "Optional persisted FAQs; publicly readable, writable only by verified admins."
+    },
+    "/links/{linkId}": {
+      "schema": { "$ref": "#/entities/UsefulLink" },
+      "description": "Optional persisted useful links; publicly readable, writable only by verified admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin registry (user can check own doc or admin can read); client writes denied."
     }
   }
 }

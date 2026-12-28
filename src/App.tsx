@@ -32,7 +32,21 @@ export default function App() {
     leadership,
     heroSlides,
     featuredVideos,
-    messages,
+    newsCount,
+    jobsCount,
+    galleryCategory,
+    galleryHasMore,
+    loadingMoreGallery,
+    onGalleryCategoryChange,
+    onLoadMoreGallery,
+    newsCategory,
+    newsHasMore,
+    loadingMoreNews,
+    onNewsCategoryChange,
+    onLoadMoreNews,
+    jobsHasMore,
+    loadingMoreJobs,
+    onLoadMoreJobs,
     offlineWarning,
     refreshData,
     updateCollection,
@@ -179,13 +193,30 @@ export default function App() {
         <WeatherLocation />
 
         {/* 9. Campus Photo Gallery */}
-        <GalleryGrid gallery={gallery.length > 0 ? gallery : LOCAL_GALLERY} />
+        <GalleryGrid
+          gallery={gallery.length > 0 ? gallery : LOCAL_GALLERY}
+          activeCategory={galleryCategory}
+          onCategoryChange={onGalleryCategoryChange}
+          hasMore={galleryHasMore}
+          loadingMore={loadingMoreGallery}
+          onLoadMore={onLoadMoreGallery}
+        />
 
         {/* 10. News & Career Vacancies Noticeboard */}
         <NewsJobsSection
           news={news}
           jobs={jobs}
           links={links}
+          newsCount={newsCount}
+          jobsCount={jobsCount}
+          newsCategory={newsCategory}
+          onNewsCategoryChange={onNewsCategoryChange}
+          newsHasMore={newsHasMore}
+          loadingMoreNews={loadingMoreNews}
+          onLoadMoreNews={onLoadMoreNews}
+          jobsHasMore={jobsHasMore}
+          loadingMoreJobs={loadingMoreJobs}
+          onLoadMoreJobs={onLoadMoreJobs}
         />
 
         {/* 11. Contact Us & Instant Form */}
@@ -208,7 +239,6 @@ export default function App() {
         leadership={leadership}
         heroSlides={heroSlides}
         featuredVideos={featuredVideos}
-        messages={messages}
         links={links}
         onRefreshData={refreshData}
         setNews={(data) => updateCollection('news', data)}
@@ -218,7 +248,6 @@ export default function App() {
         setLeadership={(data) => updateCollection('leadership', data)}
         setHeroSlides={(data) => updateCollection('heroSlides', data)}
         setFeaturedVideos={(data) => updateCollection('featuredVideos', data)}
-        setMessages={(data) => updateCollection('messages', data)}
       />
     </div>
   );

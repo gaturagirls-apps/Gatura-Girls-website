@@ -4,32 +4,58 @@ import { Image as ImageIcon, Maximize2, X, ChevronLeft, ChevronRight, Filter, Ch
 
 interface GalleryGridProps {
   gallery: GalleryItem[];
+  activeCategory?: string;
+  onCategoryChange?: (category: string) => void;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 const ITEMS_PER_PAGE = 6;
 
-export const GalleryGrid: React.FC<GalleryGridProps> = ({ gallery }) => {
-  const [activeCategory, setActiveCategory] = useState<string>('All');
+export const GalleryGrid: React.FC<GalleryGridProps> = ({
+  gallery,
+  activeCategory: controlledCategory,
+  onCategoryChange,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
+}) => {
+  const [localCategory, setLocalCategory] = useState<string>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [visibleCount, setVisibleCount] = useState<number>(ITEMS_PER_PAGE);
+
+  const isServerPaginated = Boolean(onCategoryChange && onLoadMore);
+  const activeCategory = isServerPaginated && controlledCategory ? controlledCategory : localCategory;
 
   const categories = ['All', 'Academics', 'Facilities', 'Sports', 'Events', 'Student Life'];
 
   const filteredItems = useMemo(() => {
+    if (isServerPaginated) return gallery || [];
     return activeCategory === 'All'
       ? gallery
       : (gallery || []).filter(item => item.category === activeCategory);
-  }, [gallery, activeCategory]);
+  }, [gallery, activeCategory, isServerPaginated]);
 
-  const displayedItems = filteredItems.slice(0, visibleCount);
+  const displayedItems = isServerPaginated ? filteredItems : filteredItems.slice(0, visibleCount);
+  const showLoadMore = isServerPaginated ? hasMore : visibleCount < filteredItems.length;
 
   const handleCategoryChange = (category: string) => {
-    setActiveCategory(category);
-    setVisibleCount(ITEMS_PER_PAGE); // reset visible count on category change
+    setLightboxIndex(null);
+    if (isServerPaginated && onCategoryChange) {
+      onCategoryChange(category);
+    } else {
+      setLocalCategory(category);
+      setVisibleCount(ITEMS_PER_PAGE);
+    }
   };
 
   const loadMore = () => {
-    setVisibleCount(prev => prev + ITEMS_PER_PAGE);
+    if (isServerPaginated && onLoadMore) {
+      onLoadMore();
+    } else {
+      setVisibleCount(prev => prev + ITEMS_PER_PAGE);
+    }
   };
 
   const openLightbox = (index: number) => {
@@ -129,19 +155,24 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({ gallery }) => {
         ) : (
           <div className="text-center py-20 bg-white dark:bg-slate-800/50 rounded-3xl border border-slate-200 dark:border-slate-700 border-dashed">
             <ImageIcon className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-4" />
-            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">No photos found</h3>
-            <p className="text-slate-600 dark:text-slate-500 dark:text-slate-400 text-sm">No photos available in the "{activeCategory}" category.</p>
+            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">
+              {loadingMore ? 'Loading photos...' : 'No photos found'}
+            </h3>
+            <p className="text-slate-600 dark:text-slate-500 dark:text-slate-400 text-sm">
+              {loadingMore ? 'Fetching photos from the school gallery.' : `No photos available in the "${activeCategory}" category.`}
+            </p>
           </div>
         )}
 
         {/* Load More Button */}
-        {visibleCount < filteredItems.length && (
+        {showLoadMore && (
           <div className="mt-12 text-center">
             <button
               onClick={loadMore}
-              className="inline-flex items-center space-x-2 px-8 py-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm shadow-emerald-500/20 hover:shadow-xl transition-all hover:scale-105"
+              disabled={loadingMore}
+              className="inline-flex items-center space-x-2 px-8 py-3 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-sm shadow-sm shadow-emerald-500/20 hover:shadow-xl transition-all hover:scale-105"
             >
-              <span>Load More</span>
+              <span>{loadingMore ? 'Loading...' : 'Load More'}</span>
               <ChevronDown className="w-4 h-4" />
             </button>
           </div>

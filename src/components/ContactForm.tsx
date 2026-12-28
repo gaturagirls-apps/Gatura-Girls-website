@@ -1,58 +1,202 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { messagesService } from '../services/firebaseService';
-import { 
-  Phone, 
-  Mail, 
-  MapPin, 
-  Clock, 
-  Send, 
-  CheckCircle2, 
-  MessageSquare,
+import { FIELD_LIMITS, validateEmail } from '../utils/validation';
+import { EnquiryChannel } from '../types';
+import {
+  ENQUIRY_CATEGORIES,
+  CHANNEL_META,
+  SCHOOL_EMAIL,
+  SCHOOL_PHONE_DISPLAY,
+  SCHOOL_PHONE_RAW,
+  generateReferenceCode,
+  normalizeKenyaPhone,
+  buildParentWhatsAppUrl,
+} from '../utils/enquiries';
+import {
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  Send,
+  CheckCircle2,
+  MessageCircle,
+  MessageSquareText,
   Facebook,
   Twitter,
   Instagram,
   Youtube,
-  Globe,
-  ExternalLink
+  ExternalLink,
+  Copy,
+  Check,
+  User,
 } from 'lucide-react';
+
+interface SubmittedReceipt {
+  referenceCode: string;
+  name: string;
+  phone: string;
+  subject: string;
+  preferredChannel: EnquiryChannel;
+  studentName: string;
+  studentGrade: string;
+  message: string;
+}
+
+const CHANNEL_ORDER: EnquiryChannel[] = ['whatsapp', 'sms', 'call', 'email'];
+const COOLDOWN_SECONDS = 15;
 
 export const ContactForm: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
-    subject: '',
-    message: ''
+    subject: 'Grade 10 CBC Placement',
+    preferredChannel: 'whatsapp' as EnquiryChannel,
+    studentName: '',
+    studentGrade: '',
+    message: '',
+    website: '', // honeypot for automated bots
   });
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [receipt, setReceipt] = useState<SubmittedReceipt | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+
+  const phoneRequired = formData.preferredChannel !== 'email';
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleChannelSelect = (channel: EnquiryChannel) => {
+    setFormData((prev) => ({ ...prev, preferredChannel: channel }));
+    setError(null);
+  };
+
+  const handleCopyReference = async () => {
+    if (!receipt) return;
+    try {
+      await navigator.clipboard.writeText(receipt.referenceCode);
+      setCopiedRef(true);
+      window.setTimeout(() => setCopiedRef(false), 2500);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
+  };
+
+  const renderChannelIcon = (channel: EnquiryChannel) => {
+    switch (channel) {
+      case 'whatsapp':
+        return <MessageCircle className="w-4 h-4" />;
+      case 'sms':
+        return <MessageSquareText className="w-4 h-4" />;
+      case 'call':
+        return <Phone className="w-4 h-4" />;
+      case 'email':
+        return <Mail className="w-4 h-4" />;
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.message) {
-      setError('Please fill in your name, email, and message.');
+    if (cooldown > 0 || submitting) return;
+
+    // Silently ignore automated spam submissions
+    if (formData.website.trim()) {
+      setReceipt({
+        referenceCode: generateReferenceCode(),
+        name: formData.name.trim() || 'Parent',
+        phone: formData.phone.trim(),
+        subject: formData.subject,
+        preferredChannel: formData.preferredChannel,
+        studentName: formData.studentName.trim(),
+        studentGrade: formData.studentGrade.trim(),
+        message: formData.message.trim(),
+      });
       return;
     }
 
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+    const trimmedPhone = formData.phone.trim();
+    const trimmedMessage = formData.message.trim();
+    const trimmedStudentName = formData.studentName.trim();
+    const trimmedStudentGrade = formData.studentGrade.trim();
+    const trimmedSubject = formData.subject.trim() || 'General Enquiry';
+
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+      setError('Please fill in your full name, email address, and enquiry message.');
+      return;
+    }
+    if (!validateEmail(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (phoneRequired && !trimmedPhone) {
+      setError(
+        `Please enter your phone number so our office can reply via ${CHANNEL_META[formData.preferredChannel].label}.`
+      );
+      return;
+    }
+    if (trimmedPhone && !normalizeKenyaPhone(trimmedPhone)) {
+      setError('Please enter a valid phone number (e.g. 0712 345 678 or +254 712 345 678).');
+      return;
+    }
+
+    const referenceCode = generateReferenceCode();
     setSubmitting(true);
     setError(null);
 
     try {
       await messagesService.create({
-        ...formData,
-        status: 'unread'
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: trimmedPhone,
+        subject: trimmedSubject,
+        message: trimmedMessage,
+        status: 'unread',
+        referenceCode,
+        preferredChannel: formData.preferredChannel,
+        studentName: trimmedStudentName,
+        studentGrade: trimmedStudentGrade,
       });
-      setSubmitted(true);
-      setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
-    } catch (err: any) {
-      console.error('Error sending message:', err);
-      // Even if firestore offline, provide smooth user feedback
-      setSubmitted(true);
+
+      setReceipt({
+        referenceCode,
+        name: trimmedName,
+        phone: trimmedPhone,
+        subject: trimmedSubject,
+        preferredChannel: formData.preferredChannel,
+        studentName: trimmedStudentName,
+        studentGrade: trimmedStudentGrade,
+        message: trimmedMessage,
+      });
+      setCooldown(COOLDOWN_SECONDS);
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        subject: 'Grade 10 CBC Placement',
+        preferredChannel: 'whatsapp',
+        studentName: '',
+        studentGrade: '',
+        message: '',
+        website: '',
+      });
+    } catch (err) {
+      console.error('Error sending enquiry:', err);
+      setError(
+        `We could not deliver your enquiry right now. Please try again shortly, call ${SCHOOL_PHONE_DISPLAY}, or email ${SCHOOL_EMAIL} directly.`
+      );
     } finally {
       setSubmitting(false);
     }
@@ -61,7 +205,6 @@ export const ContactForm: React.FC = () => {
   return (
     <section id="contact" className="surface-base py-24 transition-colors relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
           <div className="eyebrow">
@@ -69,24 +212,22 @@ export const ContactForm: React.FC = () => {
             <span>Connect With Us</span>
           </div>
           <h2 className="section-title">
-            Get in Touch With <em>Administration</em>
+            Parent Enquiries &amp; <em>Administration</em>
           </h2>
           <span className="section-rule" aria-hidden="true" />
           <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg font-light">
-            We welcome inquiries from prospective parents, students, alumni, and stakeholders.
+            Send your enquiry below and choose whether you would like our office to respond via WhatsApp, SMS, phone call, or email.
           </p>
         </div>
 
         {/* Form + Contact Info Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          
-          {/* Left Column: Contact Details Cards */}
+          {/* Left Column: Contact Details Card */}
           <div className="lg:col-span-5 space-y-6">
-            
             <div className="p-8 rounded-3xl bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-emerald-500/30 shadow-md space-y-6">
               <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">Contact Information</h3>
               <p className="text-sm text-slate-600 dark:text-slate-300 font-light">
-                Feel free to contact us via phone, email, or visit our administration office during official hours.
+                Reach our administration office directly on WhatsApp, phone, email, or in person during official hours.
               </p>
 
               <div className="space-y-4 text-sm text-slate-700 dark:text-slate-200">
@@ -96,14 +237,16 @@ export const ContactForm: React.FC = () => {
                   </div>
                   <div>
                     <p className="font-bold text-slate-900 dark:text-white">Physical Location</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">Gatura Town, Gatanga Sub-County, P.O. Box 30-01013 Gatura, Murang'a County, Kenya</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Gatura Town, Gatanga Sub-County, P.O. Box 30-01013 Gatura, Murang'a County, Kenya
+                    </p>
                     <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">
                       Coordinates: -0.859845, 36.860207
                     </p>
-                    <a 
-                      href="https://www.google.com/maps?q=-0.859845,36.860207" 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
+                    <a
+                      href="https://www.google.com/maps?q=-0.859845,36.860207"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center space-x-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-bold hover:underline mt-1"
                     >
                       <span>Open Location in Google Maps</span>
@@ -117,8 +260,27 @@ export const ContactForm: React.FC = () => {
                     <Phone className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="font-bold text-slate-900 dark:text-white">Phone Contacts</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">+254 (0) 793328863</p>
+                    <p className="font-bold text-slate-900 dark:text-white">Phone &amp; WhatsApp Desk</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">{SCHOOL_PHONE_DISPLAY}</p>
+                    <div className="flex flex-wrap items-center gap-3 mt-1">
+                      <a
+                        href={`tel:+${SCHOOL_PHONE_RAW}`}
+                        className="inline-flex items-center space-x-1 text-xs text-emerald-600 dark:text-emerald-400 font-bold hover:underline"
+                      >
+                        <span>Call Office</span>
+                      </a>
+                      <a
+                        href={`https://wa.me/${SCHOOL_PHONE_RAW}?text=${encodeURIComponent(
+                          'Hello St. Teresa Gatura Girls Senior School, I have a parent enquiry.'
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center space-x-1 text-xs text-emerald-700 dark:text-emerald-300 font-bold hover:underline"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>Chat on WhatsApp</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
 
@@ -128,7 +290,12 @@ export const ContactForm: React.FC = () => {
                   </div>
                   <div>
                     <p className="font-bold text-slate-900 dark:text-white">Official Email</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">gaturagirls@gmail.com</p>
+                    <a
+                      href={`mailto:${SCHOOL_EMAIL}`}
+                      className="text-xs text-slate-600 dark:text-slate-300 hover:underline"
+                    >
+                      {SCHOOL_EMAIL}
+                    </a>
                   </div>
                 </div>
 
@@ -138,75 +305,205 @@ export const ContactForm: React.FC = () => {
                   </div>
                   <div>
                     <p className="font-bold text-slate-900 dark:text-white">Office Operating Hours</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">Monday – Friday: 8:00 AM – 5:00 PM (EAT)</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Monday – Friday: 8:00 AM – 5:00 PM (EAT)
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Typical enquiry response: 1–2 working days.
+                    </p>
                   </div>
                 </div>
               </div>
 
               {/* Social Channels */}
               <div className="pt-6 border-t border-slate-300 dark:border-slate-800 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-500 dark:text-slate-400">Social Media Channels</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Social Media Channels
+                </p>
                 <div className="flex space-x-3">
-                  <a href="#" className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent">
+                  <a
+                    href="#"
+                    aria-label="Facebook"
+                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                  >
                     <Facebook className="w-4 h-4" />
                   </a>
-                  <a href="#" className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent">
+                  <a
+                    href="#"
+                    aria-label="Twitter"
+                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                  >
                     <Twitter className="w-4 h-4" />
                   </a>
-                  <a href="#" className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent">
+                  <a
+                    href="#"
+                    aria-label="Instagram"
+                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                  >
                     <Instagram className="w-4 h-4" />
                   </a>
-                  <a href="#" className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent">
+                  <a
+                    href="#"
+                    aria-label="YouTube"
+                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                  >
                     <Youtube className="w-4 h-4" />
                   </a>
                 </div>
               </div>
-
             </div>
-
           </div>
 
-          {/* Right Column: Interactive Form */}
+          {/* Right Column: Interactive Enquiry Form */}
           <div className="lg:col-span-7">
             <div className="p-8 sm:p-10 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-xl space-y-6">
-              
               <div className="space-y-1">
-                <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">Send Us a Direct Message</h3>
-                <p className="text-xs text-slate-600 dark:text-slate-500 dark:text-slate-400">Your message will be routed directly to the principal's administrative office.</p>
+                <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                  Submit a Parent or General Enquiry
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Every enquiry receives a reference code and goes directly to the school administration desk.
+                </p>
               </div>
 
-              {submitted ? (
-                <div className="p-8 rounded-2xl bg-emerald-500/10 border border-slate-200 dark:border-emerald-500/30 text-center space-y-4 animate-fade-in">
+              {receipt ? (
+                <div className="p-6 sm:p-8 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-5 animate-fade-in">
                   <div className="w-16 h-16 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-sm shadow-emerald-500/30">
                     <CheckCircle2 className="w-8 h-8" />
                   </div>
-                  <h4 className="text-xl font-extrabold text-slate-900 dark:text-white">Message Sent Successfully!</h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-                    Thank you for contacting St. Teresa Gatura Girls Senior School. Our administrative team will review your inquiry and respond promptly.
-                  </p>
-                  <button
-                    onClick={() => setSubmitted(false)}
-                    className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs"
-                  >
-                    Send Another Message
-                  </button>
+
+                  <div className="space-y-1">
+                    <h4 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                      Enquiry Received!
+                    </h4>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                      Thank you, <strong>{receipt.name}</strong>. Our office will follow up via{' '}
+                      <strong>{CHANNEL_META[receipt.preferredChannel].label}</strong> within 1–2 working days (Mon–Fri, 8:00 AM – 5:00 PM EAT).
+                    </p>
+                  </div>
+
+                  {/* Reference Code Box */}
+                  <div className="inline-flex items-center space-x-3 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-emerald-500/40">
+                    <div className="text-left">
+                      <p className="text-[10px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">
+                        Reference Code
+                      </p>
+                      <p className="font-mono text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+                        {receipt.referenceCode}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyReference}
+                      className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors"
+                    >
+                      {copiedRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedRef ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+
+                  {/* Instant Free WhatsApp Handoff */}
+                  <div className="pt-2 space-y-3 max-w-md mx-auto">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Want an even faster response? Send this reference straight to our school WhatsApp line for free:
+                    </p>
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                      <a
+                        href={buildParentWhatsAppUrl({
+                          referenceCode: receipt.referenceCode,
+                          name: receipt.name,
+                          phone: receipt.phone,
+                          subject: receipt.subject,
+                          studentName: receipt.studentName,
+                          studentGrade: receipt.studentGrade,
+                          message: receipt.message,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1fb858] text-slate-950 font-extrabold text-xs shadow-sm transition-colors"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Also Send via WhatsApp</span>
+                      </a>
+                      <a
+                        href={`tel:+${SCHOOL_PHONE_RAW}`}
+                        className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 font-bold text-xs transition-colors"
+                      >
+                        <Phone className="w-4 h-4" />
+                        <span>Call Office</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setReceipt(null)}
+                      className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      Send Another Enquiry
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  
+                  {/* Honeypot field hidden from human visitors */}
+                  <div className="hidden" aria-hidden="true">
+                    <label htmlFor="contact-website">Website</label>
+                    <input
+                      id="contact-website"
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={formData.website}
+                      onChange={handleChange}
+                    />
+                  </div>
+
                   {error && (
-                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-semibold">
+                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold">
                       {error}
                     </div>
                   )}
 
+                  {/* Preferred Reply Channel */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      How would you like us to reply? *
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {CHANNEL_ORDER.map((channel) => {
+                        const active = formData.preferredChannel === channel;
+                        return (
+                          <button
+                            key={channel}
+                            type="button"
+                            onClick={() => handleChannelSelect(channel)}
+                            className={`flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                              active
+                                ? 'bg-emerald-700 border-emerald-700 text-white shadow-sm'
+                                : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-500'
+                            }`}
+                          >
+                            {renderChannelIcon(channel)}
+                            <span>{CHANNEL_META[channel].shortLabel}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">Full Name *</label>
+                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Parent / Sender Full Name *
+                      </label>
                       <input
                         type="text"
                         name="name"
                         required
+                        maxLength={FIELD_LIMITS.messages.name}
                         value={formData.name}
                         onChange={handleChange}
                         placeholder="e.g. Jane Wanjiku"
@@ -215,14 +512,17 @@ export const ContactForm: React.FC = () => {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">Email Address *</label>
+                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Phone Number {phoneRequired ? '*' : '(Optional)'}
+                      </label>
                       <input
-                        type="email"
-                        name="email"
-                        required
-                        value={formData.email}
+                        type="tel"
+                        name="phone"
+                        required={phoneRequired}
+                        maxLength={FIELD_LIMITS.messages.phone}
+                        value={formData.phone}
                         onChange={handleChange}
-                        placeholder="e.g. jane@example.com"
+                        placeholder="e.g. 0712 345 678"
                         className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
                       />
                     </div>
@@ -230,64 +530,109 @@ export const ContactForm: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">Phone Number</label>
+                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Email Address *
+                      </label>
                       <input
-                        type="tel"
-                        name="phone"
-                        value={formData.phone}
+                        type="email"
+                        name="email"
+                        required
+                        maxLength={FIELD_LIMITS.messages.email}
+                        value={formData.email}
                         onChange={handleChange}
-                        placeholder="+254 700 000 000"
+                        placeholder="e.g. jane@example.com"
                         className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">Subject Category</label>
+                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Enquiry Category
+                      </label>
                       <select
                         name="subject"
                         value={formData.subject}
                         onChange={handleChange}
                         className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
                       >
-                        <option value="">Select Category</option>
-                        <option value="Grade 10 CBC Placement">Grade 10 CBC Placement & Inquiry</option>
-                        <option value="Fee Structure">Fee Structure & Payments</option>
-                        <option value="Career & Job Application">Career & Job Application</option>
-                        <option value="General Enquiry">General Enquiry</option>
+                        {ENQUIRY_CATEGORIES.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
 
+                  {/* Optional Learner Details */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80">
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center space-x-1">
+                        <User className="w-3 h-3" />
+                        <span>Student Name (Optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="studentName"
+                        maxLength={FIELD_LIMITS.messages.studentName}
+                        value={formData.studentName}
+                        onChange={handleChange}
+                        placeholder="e.g. Mary Muthoni"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Current Grade / Level (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        name="studentGrade"
+                        maxLength={FIELD_LIMITS.messages.studentGrade}
+                        value={formData.studentGrade}
+                        onChange={handleChange}
+                        placeholder="e.g. Grade 9 / Grade 10"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200">Message Content *</label>
+                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      Message Content *
+                    </label>
                     <textarea
                       name="message"
-                      rows={5}
+                      rows={4}
                       required
+                      maxLength={FIELD_LIMITS.messages.message}
                       value={formData.message}
                       onChange={handleChange}
-                      placeholder="Write your detailed inquiry or message here..."
+                      placeholder="Write your detailed enquiry or question here..."
                       className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500 resize-none"
                     />
                   </div>
 
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full flex items-center justify-center space-x-2 py-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm shadow-xl shadow-emerald-500/20 transition-all"
+                    disabled={submitting || cooldown > 0}
+                    className="w-full flex items-center justify-center space-x-2 py-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-xl shadow-emerald-500/20 transition-all"
                   >
                     <Send className="w-4 h-4" />
-                    <span>{submitting ? 'Submitting Message...' : 'Submit Message'}</span>
+                    <span>
+                      {submitting
+                        ? 'Submitting Enquiry...'
+                        : cooldown > 0
+                        ? `Please wait ${cooldown}s`
+                        : 'Submit Enquiry'}
+                    </span>
                   </button>
-
                 </form>
               )}
-
             </div>
           </div>
-
         </div>
-
       </div>
     </section>
   );
