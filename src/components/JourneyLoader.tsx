@@ -219,11 +219,11 @@ export const JourneyLoader: React.FC = () => {
           <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="journey-svg" aria-hidden="true" focusable="false">
             <defs>
               <linearGradient id="jv-night" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#06130d" />
-                <stop offset="1" stopColor="#123325" />
+                <stop offset="0" stopColor="#0f3323" />
+                <stop offset="1" stopColor="#1d6345" />
               </linearGradient>
               <linearGradient id="jv-day" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#1f5f43" />
+                <stop offset="0" stopColor="#2a7e58" />
                 <stop offset="0.62" stopColor="#d9ad45" />
                 <stop offset="1" stopColor="#f6e5b4" />
               </linearGradient>
@@ -266,14 +266,14 @@ export const JourneyLoader: React.FC = () => {
             </g>
 
             {/* Aberdare range, then rolling hills */}
-            <path d="M0 205 L85 150 L165 186 L268 108 L362 172 L452 124 L560 192 L662 98 L762 172 L862 118 L942 166 L1000 140 L1000 320 L0 320 Z" fill="#0f3626" />
-            <path d="M0 238 Q130 188 262 224 T520 214 T780 230 T1000 196 V320 H0 Z" fill="#165a3d" />
+            <path d="M0 205 L85 150 L165 186 L268 108 L362 172 L452 124 L560 192 L662 98 L762 172 L862 118 L942 166 L1000 140 L1000 320 L0 320 Z" fill="#165038" />
+            <path d="M0 238 Q130 188 262 224 T520 214 T780 230 T1000 196 V320 H0 Z" fill="#227a54" />
             {TREES.map(([x, y, s], i) => (
-              <g key={i} transform={`translate(${x} ${y}) scale(${s})`} color={i % 2 ? '#0e3a28' : '#134a33'}>
+              <g key={i} transform={`translate(${x} ${y}) scale(${s})`} color={i % 2 ? '#145037' : '#1c6847'}>
                 <use href="#jv-tree" />
               </g>
             ))}
-            <path d="M0 278 Q200 256 420 270 T820 264 T1000 272 V320 H0 Z" fill="#0c2218" />
+            <path d="M0 278 Q200 256 420 270 T820 264 T1000 272 V320 H0 Z" fill="#133f2c" />
 
             {/* Road */}
             <path d={ROAD} fill="none" stroke="#0a1a12" strokeWidth="24" strokeLinecap="round" />
@@ -286,7 +286,7 @@ export const JourneyLoader: React.FC = () => {
                 {i === Math.min(passed, STOPS.length - 1) && i !== 0 && (
                   <circle cx={s.x} cy={s.y} r="10" fill="none" stroke="#ecce7c" strokeWidth="2" className="journey-ping" />
                 )}
-                <circle cx={s.x} cy={s.y} r="7.5" fill={i < passed ? '#ecce7c' : '#123325'} stroke={i < passed ? '#fff3c9' : '#ecce7c'} strokeWidth="2.2" />
+                <circle cx={s.x} cy={s.y} r="7.5" fill={i < passed ? '#ecce7c' : '#185038'} stroke={i < passed ? '#fff3c9' : '#ecce7c'} strokeWidth="2.2" />
               </g>
             ))}
 
@@ -296,11 +296,11 @@ export const JourneyLoader: React.FC = () => {
               <g className="journey-bus">
                 <ellipse cx="0" cy="3" rx="32" ry="3.4" fill="#000" opacity="0.28" />
                 <rect x="-33" y="-31" width="66" height="25" rx="7" fill="#f6e5b4" />
-                <rect x="-33" y="-18" width="66" height="5.5" fill="#2d8059" />
-                <rect x="-28" y="-27.5" width="12" height="9" rx="2" fill="#123325" />
-                <rect x="-12" y="-27.5" width="12" height="9" rx="2" fill="#123325" />
-                <rect x="4" y="-27.5" width="12" height="9" rx="2" fill="#123325" />
-                <path d="M20 -27.5 H29 Q32 -27.5 32 -24.5 V-18.5 H20 Z" fill="#1d4a37" />
+                <rect x="-33" y="-18" width="66" height="5.5" fill="#379c6f" />
+                <rect x="-28" y="-27.5" width="12" height="9" rx="2" fill="#185038" />
+                <rect x="-12" y="-27.5" width="12" height="9" rx="2" fill="#185038" />
+                <rect x="4" y="-27.5" width="12" height="9" rx="2" fill="#185038" />
+                <path d="M20 -27.5 H29 Q32 -27.5 32 -24.5 V-18.5 H20 Z" fill="#216b4b" />
                 <circle cx="-19" cy="-5" r="6.4" fill="#14120f" />
                 <circle cx="19" cy="-5" r="6.4" fill="#14120f" />
                 <circle cx="-19" cy="-5" r="2.5" fill="#dcb04a" />

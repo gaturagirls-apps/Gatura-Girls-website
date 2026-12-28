@@ -4,6 +4,7 @@ import { Image as ImageIcon, Maximize2, X, ChevronLeft, ChevronRight, Filter, Ch
 
 interface GalleryGridProps {
   gallery: GalleryItem[];
+  categoryCounts?: Record<string, number>;
   activeCategory?: string;
   onCategoryChange?: (category: string) => void;
   hasMore?: boolean;
@@ -15,6 +16,7 @@ const ITEMS_PER_PAGE = 6;
 
 export const GalleryGrid: React.FC<GalleryGridProps> = ({
   gallery,
+  categoryCounts,
   activeCategory: controlledCategory,
   onCategoryChange,
   hasMore = false,
@@ -104,22 +106,37 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
 
         {/* Filter Categories */}
         <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-10">
-          <div className="hidden sm:flex items-center mr-2 text-slate-500 dark:text-slate-400 dark:text-slate-600">
+          <div className="hidden sm:flex items-center mr-2 text-slate-500 dark:text-slate-400">
             <Filter className="w-5 h-5" />
           </div>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => handleCategoryChange(cat)}
-              className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-300 shadow-sm ${
-                activeCategory === cat
-                  ? 'bg-emerald-600 text-white shadow-emerald-600/30 dark:shadow-emerald-900/50 scale-105'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/40'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+          {categories.map((cat) => {
+            const count = categoryCounts?.[cat];
+            const showCount = typeof count === 'number' && count > 0;
+            return (
+              <button
+                key={cat}
+                onClick={() => handleCategoryChange(cat)}
+                className={`inline-flex items-center space-x-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-all duration-300 shadow-sm ${
+                  activeCategory === cat
+                    ? 'bg-emerald-600 text-white shadow-emerald-600/30 dark:shadow-emerald-900/50 scale-105'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/40'
+                }`}
+              >
+                <span>{cat}</span>
+                {showCount && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                      activeCategory === cat
+                        ? 'bg-white/25 text-white'
+                        : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Gallery Grid */}
@@ -158,7 +175,7 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
             <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">
               {loadingMore ? 'Loading photos...' : 'No photos found'}
             </h3>
-            <p className="text-slate-600 dark:text-slate-500 dark:text-slate-400 text-sm">
+            <p className="text-slate-600 dark:text-slate-400 text-sm">
               {loadingMore ? 'Fetching photos from the school gallery.' : `No photos available in the "${activeCategory}" category.`}
             </p>
           </div>

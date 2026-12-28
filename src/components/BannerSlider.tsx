@@ -55,7 +55,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ banners }) => {
                 {currentBanner.title}
               </h2>
 
-              <p className="text-sm text-[#5B5346] dark:text-[#A8A196] leading-relaxed line-clamp-3">
+              <p className="text-sm text-[#4a4338] dark:text-[#d3ccbc] leading-relaxed line-clamp-3">
                 {currentBanner.subtitle}
               </p>
             </div>
@@ -76,14 +76,14 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ banners }) => {
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setCurrentIndex((prev) => (prev - 1 + activeBanners.length) % activeBanners.length)}
-                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-slate-700 text-[#5B5346] dark:text-[#A8A196] hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-slate-600 text-[#4a4338] dark:text-[#d3ccbc] hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
                       aria-label="Previous announcement"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => setCurrentIndex((prev) => (prev + 1) % activeBanners.length)}
-                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-slate-700 text-[#5B5346] dark:text-[#A8A196] hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-slate-600 text-[#4a4338] dark:text-[#d3ccbc] hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
                       aria-label="Next announcement"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -109,7 +109,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ banners }) => {
                     ))}
                   </div>
 
-                  <span className="font-mono text-[11px] text-[#8A6D3B] dark:text-[#6B7280] tabular-nums shrink-0">
+                  <span className="font-mono text-[11px] font-semibold text-[#6b5225] dark:text-gold-300 tabular-nums shrink-0">
                     {String(currentIndex + 1).padStart(2, '0')}/{String(activeBanners.length).padStart(2, '0')}
                   </span>
                 </div>

@@ -26,7 +26,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
   };
 
   return (
-    <footer className="relative isolate overflow-hidden bg-forest-950 text-white pt-20 pb-10">
+    <footer className="relative isolate overflow-hidden bg-forest-900 text-white pt-20 pb-10">
       <div aria-hidden="true" className="gingham pointer-events-none absolute inset-0 -z-10 opacity-60 [transform:scaleY(-1)]" />
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
 
@@ -53,7 +53,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
               </div>
             </div>
 
-            <p className="max-w-md text-sm font-light leading-relaxed text-white/70">
+            <p className="max-w-md text-sm font-light leading-relaxed text-white/85">
               Empowering young women through academic excellence, moral integrity, Christian faith, and holistic talent development in Gatanga Sub-County, Murang'a County, Kenya.
             </p>
 
@@ -77,7 +77,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
           {/* Quick links */}
           <div className="lg:col-span-3 space-y-5">
             <h4 className="text-[11px] font-bold uppercase tracking-[0.24em] text-gold-400">Quick Navigation</h4>
-            <ul className="space-y-3 text-sm text-white/70">
+            <ul className="space-y-3 text-sm text-white/85">
               {QUICK_LINKS.map((link) => (
                 <li key={link.href}>
                   <a
@@ -94,7 +94,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
           {/* Contacts */}
           <div className="lg:col-span-4 space-y-5">
             <h4 className="text-[11px] font-bold uppercase tracking-[0.24em] text-gold-400">School Contacts</h4>
-            <div className="space-y-4 text-sm text-white/70">
+            <div className="space-y-4 text-sm text-white/85">
               <p className="flex items-start gap-3">
                 <MapPin className="mt-0.5 w-4 h-4 shrink-0 text-gold-400" />
                 <span>
@@ -123,14 +123,14 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
         </div>
 
         {/* Bottom strip */}
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-white/50 sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-white/15 pt-8 text-xs text-white/80 sm:flex-row">
           <p>© {new Date().getFullYear()} St. Teresa Gatura Girls Senior School. All Rights Reserved.</p>
 
           <div className="flex items-center gap-4">
             <span>MoE & KICD CBC Accredited</span>
             <button
               onClick={scrollToTop}
-              className="rounded-full border border-white/20 p-2.5 text-white/70 transition-all duration-300 hover:-translate-y-1 hover:border-gold-500 hover:bg-gold-500 hover:text-forest-950"
+              className="rounded-full border border-white/25 p-2.5 text-white/85 transition-all duration-300 hover:-translate-y-1 hover:border-gold-500 hover:bg-gold-500 hover:text-forest-950"
               title="Back to Top"
               aria-label="Back to top"
             >

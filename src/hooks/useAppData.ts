@@ -62,8 +62,12 @@ interface CacheEntry<T> {
 interface CountsState {
   news: number | null;
   jobs: number | null;
+  gallery: number | null;
+  galleryByCategory: Record<string, number>;
   timestamp: number;
 }
+
+const GALLERY_CATEGORY_LIST = ['Academics', 'Facilities', 'Sports', 'Events', 'Student Life'] as const;
 
 function inBackoff(): boolean {
   try {
@@ -122,13 +126,18 @@ function loadCachedCounts(): CountsState {
       return {
         news: typeof parsed.news === 'number' ? parsed.news : null,
         jobs: typeof parsed.jobs === 'number' ? parsed.jobs : null,
+        gallery: typeof parsed.gallery === 'number' ? parsed.gallery : null,
+        galleryByCategory:
+          parsed.galleryByCategory && typeof parsed.galleryByCategory === 'object'
+            ? parsed.galleryByCategory
+            : {},
         timestamp: Number(parsed.timestamp) || 0,
       };
     }
   } catch {
     // ignore
   }
-  return { news: null, jobs: null, timestamp: 0 };
+  return { news: null, jobs: null, gallery: null, galleryByCategory: {}, timestamp: 0 };
 }
 
 function saveCachedCounts(counts: CountsState) {
@@ -153,9 +162,19 @@ function loadAllFromCache(): AppData {
 
 export function useAppData() {
   const [data, setData] = useState<AppData>(() => loadAllFromCache());
-  const [counts, setCounts] = useState<{ news: number | null; jobs: number | null }>(() => {
+  const [counts, setCounts] = useState<{
+    news: number | null;
+    jobs: number | null;
+    gallery: number | null;
+    galleryByCategory: Record<string, number>;
+  }>(() => {
     const cached = loadCachedCounts();
-    return { news: cached.news, jobs: cached.jobs };
+    return {
+      news: cached.news,
+      jobs: cached.jobs,
+      gallery: cached.gallery,
+      galleryByCategory: cached.galleryByCategory,
+    };
   });
   const [offlineWarning, setOfflineWarning] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -353,10 +372,27 @@ export function useAppData() {
       const countsStale = now - cachedCounts.timestamp > CACHE_TTL.news;
       if (force || countsStale) {
         tasks.push(
-          Promise.all([newsService.count(), jobsService.count()])
-            .then(([newsTotal, jobsTotal]) => {
-              setCounts({ news: newsTotal, jobs: jobsTotal });
-              saveCachedCounts({ news: newsTotal, jobs: jobsTotal, timestamp: Date.now() });
+          Promise.all([
+            newsService.count(),
+            jobsService.count(),
+            galleryService.count(),
+            ...GALLERY_CATEGORY_LIST.map((cat) =>
+              galleryService.count([{ field: 'category', op: '==', value: cat }])
+            ),
+          ])
+            .then(([newsTotal, jobsTotal, galleryTotal, ...catCounts]) => {
+              const galleryByCategory: Record<string, number> = { All: galleryTotal };
+              GALLERY_CATEGORY_LIST.forEach((cat, idx) => {
+                galleryByCategory[cat] = catCounts[idx] ?? 0;
+              });
+              const nextState = {
+                news: newsTotal,
+                jobs: jobsTotal,
+                gallery: galleryTotal,
+                galleryByCategory,
+              };
+              setCounts(nextState);
+              saveCachedCounts({ ...nextState, timestamp: Date.now() });
             })
             .catch((err) => {
               console.warn('Failed to fetch collection counts:', err);
@@ -514,6 +550,8 @@ export function useAppData() {
     ...data,
     newsCount: counts.news ?? undefined,
     jobsCount: counts.jobs ?? undefined,
+    galleryCount: counts.gallery ?? undefined,
+    galleryCategoryCounts: counts.galleryByCategory,
     galleryCategory,
     galleryHasMore,
     loadingMoreGallery,

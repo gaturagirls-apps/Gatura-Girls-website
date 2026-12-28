@@ -63,7 +63,7 @@ export const YouTubeFeed: React.FC = () => {
         {/* Masthead */}
         <div className="flex flex-col gap-6 border-b border-[#D8D0C2] dark:border-[#1E2A24] pb-8 mb-10">
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-[#8A6D3B] dark:text-[#D4A24C]">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-[#6b5225] dark:text-gold-300">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-60" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600" />
@@ -87,7 +87,7 @@ export const YouTubeFeed: React.FC = () => {
               <br />
               <span className="text-red-600 dark:text-red-500">Broadcast</span>
             </h2>
-            <p className="max-w-sm text-sm sm:text-[15px] text-[#5B5346] dark:text-[#A8A196] leading-relaxed lg:pb-2">
+            <p className="max-w-sm text-sm sm:text-[15px] text-[#4a4338] dark:text-[#d3ccbc] leading-relaxed lg:pb-2">
               Assemblies, music festivals, CBC science exhibitions and campus
               life — recorded and streamed from St. Teresa Gatura Girls'
               official channel.
@@ -103,14 +103,14 @@ export const YouTubeFeed: React.FC = () => {
             </div>
             <div className="leading-tight">
               <p className="font-bold">St. Teresa Gatura Girls High School</p>
-              <p className="font-mono text-[#8A6D3B] dark:text-[#D4A24C] text-[11px]">{CHANNEL_HANDLE}</p>
+              <p className="font-mono text-[#6b5225] dark:text-gold-300 text-[11px]">{CHANNEL_HANDLE}</p>
             </div>
           </div>
           <a
             href={`https://www.youtube.com/channel/${CHANNEL_ID}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-mono text-[11px] text-[#8A6D3B] dark:text-[#A8A196] hover:text-red-600 dark:hover:text-red-500 transition-colors truncate"
+            className="font-mono text-[11px] text-[#6b5225] dark:text-[#d3ccbc] hover:text-red-600 dark:hover:text-red-400 transition-colors truncate"
           >
             {CHANNEL_ID} ↗
           </a>
@@ -142,11 +142,11 @@ export const YouTubeFeed: React.FC = () => {
                 <h3 className="text-xl sm:text-2xl font-black leading-tight mb-2">
                   {activeVideo.title}
                 </h3>
-                <p className="text-sm text-[#5B5346] dark:text-[#A8A196] leading-relaxed max-w-xl">
+                <p className="text-sm text-[#4a4338] dark:text-[#d3ccbc] leading-relaxed max-w-xl">
                   {activeVideo.description}
                 </p>
               </div>
-              <span className="shrink-0 font-mono text-xs text-[#8A6D3B] dark:text-[#D4A24C] tabular-nums">
+              <span className="shrink-0 font-mono text-xs text-[#6b5225] dark:text-gold-300 tabular-nums">
                 {String(activeIndex + 1).padStart(2, '0')} / {String(YOUTUBE_VIDEOS.length).padStart(2, '0')}
               </span>
             </div>
@@ -154,7 +154,7 @@ export const YouTubeFeed: React.FC = () => {
 
           {/* Channel guide */}
           <div className="lg:col-span-5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#8A6D3B] dark:text-[#A8A196] mb-3 pl-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#6b5225] dark:text-[#d3ccbc] mb-3 pl-1">
               Channel Guide
             </p>
             <div className="border-t border-[#D8D0C2] dark:border-[#1E2A24]">
@@ -172,7 +172,7 @@ export const YouTubeFeed: React.FC = () => {
                       className={`font-mono text-xs tabular-nums w-6 shrink-0 ${
                         isSelected
                           ? 'text-red-600 dark:text-red-500 font-bold'
-                          : 'text-[#B8ADA0] dark:text-[#4A5268]'
+                          : 'text-[#635c4f] dark:text-[#bfb8ac]'
                       }`}
                     >
                       {String(i + 1).padStart(2, '0')}
@@ -202,7 +202,7 @@ export const YouTubeFeed: React.FC = () => {
                       >
                         {video.title}
                       </p>
-                      <p className="font-mono text-[10px] text-[#8A6D3B] dark:text-[#6B7280] mt-0.5">
+                      <p className="font-mono text-[10px] text-[#6b5225] dark:text-[#d3ccbc] mt-0.5">
                         {video.category} · {video.duration}
                       </p>
                     </div>

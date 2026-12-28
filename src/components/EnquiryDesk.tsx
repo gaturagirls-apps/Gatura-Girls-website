@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ContactMessage, EnquiryChannel, EnquiryStatus } from '../types';
 import { messagesService } from '../services/firebaseService';
-import { QueryDocumentSnapshot, DocumentData } from '../firebase';
+import { auth, QueryDocumentSnapshot, DocumentData } from '../firebase';
+import { isAuthorizedAdminEmail } from '../utils/validation';
 import {
   ENQUIRY_CATEGORIES,
   CHANNEL_META,
@@ -85,7 +86,22 @@ export const EnquiryDesk: React.FC<EnquiryDeskProps> = ({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const ensureAuthorizedAdmin = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user || !user.emailVerified || !isAuthorizedAdminEmail(user.email)) {
+      return false;
+    }
+    try {
+      await user.getIdToken();
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const loadCounts = useCallback(async () => {
+    const ok = await ensureAuthorizedAdmin();
+    if (!ok) return;
     try {
       const [total, unread, inProgress] = await Promise.all([
         messagesService.count(),
@@ -99,7 +115,7 @@ export const EnquiryDesk: React.FC<EnquiryDeskProps> = ({
     } catch (err) {
       console.warn('Could not load enquiry counts:', err);
     }
-  }, [onUnreadCountChange]);
+  }, [ensureAuthorizedAdmin, onUnreadCountChange]);
 
   const loadMessages = useCallback(
     async (reset: boolean = true, cursor?: QueryDocumentSnapshot<DocumentData> | null) => {
@@ -108,6 +124,18 @@ export const EnquiryDesk: React.FC<EnquiryDeskProps> = ({
         setError(null);
       } else {
         setLoadingMore(true);
+      }
+
+      const ok = await ensureAuthorizedAdmin();
+      if (!ok) {
+        setMessages([]);
+        setHasMore(false);
+        setLoading(false);
+        setLoadingMore(false);
+        setError(
+          'Please sign in with an authorized school administrator Google account to view parent enquiries.'
+        );
+        return;
       }
 
       try {
@@ -152,7 +180,7 @@ export const EnquiryDesk: React.FC<EnquiryDeskProps> = ({
         setLoadingMore(false);
       }
     },
-    [statusFilter]
+    [ensureAuthorizedAdmin, statusFilter]
   );
 
   useEffect(() => {

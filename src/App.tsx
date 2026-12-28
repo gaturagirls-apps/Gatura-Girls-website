@@ -34,6 +34,8 @@ export default function App() {
     featuredVideos,
     newsCount,
     jobsCount,
+    galleryCount,
+    galleryCategoryCounts,
     galleryCategory,
     galleryHasMore,
     loadingMoreGallery,
@@ -195,6 +197,7 @@ export default function App() {
         {/* 9. Campus Photo Gallery */}
         <GalleryGrid
           gallery={gallery.length > 0 ? gallery : LOCAL_GALLERY}
+          categoryCounts={gallery.length > 0 ? galleryCategoryCounts : undefined}
           activeCategory={galleryCategory}
           onCategoryChange={onGalleryCategoryChange}
           hasMore={galleryHasMore}
@@ -241,6 +244,18 @@ export default function App() {
         featuredVideos={featuredVideos}
         links={links}
         onRefreshData={refreshData}
+        galleryCount={galleryCount}
+        newsCount={newsCount}
+        jobsCount={jobsCount}
+        galleryHasMore={galleryHasMore}
+        loadingMoreGallery={loadingMoreGallery}
+        onLoadMoreGallery={onLoadMoreGallery}
+        newsHasMore={newsHasMore}
+        loadingMoreNews={loadingMoreNews}
+        onLoadMoreNews={onLoadMoreNews}
+        jobsHasMore={jobsHasMore}
+        loadingMoreJobs={loadingMoreJobs}
+        onLoadMoreJobs={onLoadMoreJobs}
         setNews={(data) => updateCollection('news', data)}
         setJobs={(data) => updateCollection('jobs', data)}
         setBanners={(data) => updateCollection('banners', data)}

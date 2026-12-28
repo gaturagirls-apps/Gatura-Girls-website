@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { NewsItem, JobPosting, UsefulLink } from '../types';
+import { SCHOOL_EMAIL } from '../utils/enquiries';
 import { 
   Newspaper, 
   Briefcase, 
@@ -146,7 +147,7 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                       selectedNewsCategory === cat
                         ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40'
-                        : 'text-slate-600 dark:text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {cat}
@@ -188,16 +189,16 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
 
                   <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
                     <div className="space-y-2">
-                      <div className="flex items-center space-x-2 text-xs text-slate-600 dark:text-slate-500 dark:text-slate-400 font-medium">
+                      <div className="flex items-center space-x-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
                         <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>{item.date}</span>
                       </div>
 
-                      <h3 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:hover:text-emerald-700 dark:text-emerald-400 transition-colors">
+                      <h3 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
                         {item.title}
                       </h3>
 
-                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-light line-clamp-3">
+                      <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed line-clamp-3">
                         {item.excerpt}
                       </p>
                     </div>
@@ -205,7 +206,7 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
                     <div className="pt-4 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
                       <button
                         onClick={() => setActiveNewsModal(item)}
-                        className="inline-flex items-center space-x-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-800 dark:text-emerald-300"
+                        className="inline-flex items-center space-x-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200"
                       >
                         <span>Read Full Post</span>
                         <ArrowRight className="w-4 h-4" />
@@ -297,12 +298,12 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
                   </div>
 
                   <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-100 dark:border-slate-700/60">
-                    <p className="text-xs text-slate-600">
-                      Submit applications to: <strong className="text-emerald-600 dark:text-emerald-400">jobs@stteresagaturagirls.sc.ke</strong>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Submit applications to: <strong className="text-emerald-700 dark:text-emerald-400">{SCHOOL_EMAIL}</strong>
                     </p>
 
                     <a
-                      href="mailto:jobs@stteresagaturagirls.sc.ke"
+                      href={`mailto:${SCHOOL_EMAIL}?subject=${encodeURIComponent(`Job Application: ${job.title}`)}`}
                       className="inline-flex items-center space-x-2 px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-sm shadow-emerald-500/20 transition-all"
                     >
                       <span>Apply via Email</span>

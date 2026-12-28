@@ -85,7 +85,7 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
               <em className="gold-shimmer gold-shimmer-dark font-medium italic">global</em> leadership.
             </h1>
 
-            <p className="hero-rise hero-rise-3 text-base sm:text-lg text-white/75 font-light max-w-xl leading-relaxed">
+            <p className="hero-rise hero-rise-3 text-base sm:text-lg text-white/90 font-light max-w-xl leading-relaxed">
               A Senior Secondary School offering the approved{' '}
               <strong className="text-white font-semibold">Competency-Based Curriculum (CBC)</strong>{' '}
               Senior Secondary Pathways, Grade 10–12, with state-of-the-art STEM, Humanities, and
@@ -151,7 +151,7 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
                           {slide?.title || 'Life at St. Teresa Gatura'}
                         </p>
                         {slide?.subtitle && (
-                          <p className="text-xs text-white/70 line-clamp-2">{slide.subtitle}</p>
+                          <p className="text-xs text-white/85 line-clamp-2">{slide.subtitle}</p>
                         )}
                       </div>
 
@@ -195,7 +195,7 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
                       <Award className="w-7 h-7" />
                     </div>
                     <h3 className="font-display text-xl font-semibold">St. Teresa Gatura Girls</h3>
-                    <p className="max-w-xs text-xs text-white/70">
+                    <p className="max-w-xs text-xs text-white/85">
                       Empowering young women through academic excellence, moral integrity, and leadership.
                     </p>
                   </div>

@@ -249,7 +249,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
                     Compulsory Core Subjects (Taken alongside any approved 3-subject combination)
                   </span>
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
                   Total curriculum: 6 Core + 3 Pathway Subjects = 9 Subjects
                 </span>
               </div>
@@ -280,7 +280,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
                   </div>
                 ))}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
                 After the core subjects, each learner chooses <strong>3 subjects</strong> from the combinations approved for her pathway.
               </p>
             </div>
@@ -338,19 +338,21 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
                     title="Official Table View"
                   >
                     <TableIcon className="w-4 h-4" />
+                    <span className="sm:hidden">Compact</span>
                     <span className="hidden sm:inline">Table View</span>
                   </button>
                   <button
                     onClick={() => setViewMode('cards')}
                     aria-label="Cards view"
-                    className={`p-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all ${
+                    className={`px-2.5 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all ${
                       viewMode === 'cards'
                         ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                     title="Cards Grid View"
                   >
                     <LayoutGrid className="w-4 h-4" />
+                    <span className="sm:hidden">Cards</span>
                     <span className="hidden sm:inline">Cards View</span>
                   </button>
                 </div>
@@ -425,102 +427,172 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
             {/* VIEW A: OFFICIAL TABLE VIEW                     */}
             {/* ============================================== */}
             {viewMode === 'table' && (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-2xs">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 uppercase font-black tracking-wider text-[11px]">
-                      <th className="py-3.5 px-4 font-bold">Pathway</th>
-                      <th className="py-3.5 px-4 font-bold">Track</th>
-                      <th className="py-3.5 px-4 font-bold">Subject Combination</th>
-                      <th className="py-3.5 px-4 font-bold text-center">Code</th>
-                      <th className="py-3.5 px-4 font-bold text-center">Status</th>
-                      <th className="py-3.5 px-4 font-bold text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {filteredCombinations.map((combo) => {
-                      const isStem = combo.pathway === 'STEM';
-                      const maths = PATHWAY_METADATA[combo.pathway].mathematics;
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 shadow-2xs overflow-hidden">
+                {/* Mobile: compact stacked list (no horizontal scrolling) */}
+                <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-700">
+                  {filteredCombinations.map((combo) => {
+                    const isStem = combo.pathway === 'STEM';
+                    const maths = PATHWAY_METADATA[combo.pathway].mathematics;
 
-                      return (
-                        <tr
-                          key={combo.code}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group"
-                        >
-                          {/* Pathway Column */}
-                          <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                    return (
+                      <div key={combo.code} className="p-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-300 border border-slate-300 dark:border-slate-600 shrink-0">
+                              {combo.code}
+                            </span>
                             <span
-                              className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold ${
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold truncate ${
                                 isStem
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
-                                  : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300'
+                                  ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
+                                  : 'bg-blue-100 text-blue-900 dark:bg-blue-500/20 dark:text-blue-200'
                               }`}
                             >
                               {combo.pathway}
                             </span>
-                          </td>
+                          </div>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/70 shrink-0">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-700 dark:text-emerald-300" />
+                            <span>{combo.status}</span>
+                          </span>
+                        </div>
 
-                          {/* Track Column */}
-                          <td className="py-3.5 px-4 font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                            <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
-                              {combo.track}
-                            </span>
-                          </td>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          <span className="font-mono text-slate-600 dark:text-slate-300">{combo.track}</span>
+                          <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200">
+                            <Calculator className="w-3 h-3 shrink-0" />
+                            {maths}
+                          </span>
+                        </div>
 
-                          {/* Subjects Column */}
-                          <td className="py-3.5 px-4 text-slate-900 dark:text-slate-100 font-medium">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                                <Calculator className="w-3 h-3" />
-                                {maths}
-                              </span>
-                              {combo.subjects.map((subj, idx) => (
-                                <span
-                                  key={idx}
-                                  className="inline-block px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
-                                >
-                                  {subj}
-                                </span>
-                              ))}
-                            </div>
-                            {combo.recommendedCareers && (
-                              <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-1 line-clamp-1 group-hover:line-clamp-none">
-                                Leads to: {combo.recommendedCareers}
-                              </p>
-                            )}
-                          </td>
-
-                          {/* Code Column */}
-                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                            <span className="inline-block px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-400 border border-slate-300 dark:border-slate-700">
-                              {combo.code}
-                            </span>
-                          </td>
-
-                          {/* Status Column */}
-                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span>{combo.status}</span>
-                            </span>
-                          </td>
-
-                          {/* Action Column */}
-                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                            <button
-                              onClick={() => handleApplyCombo(combo.code)}
-                              className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition-all hover:scale-105"
-                              title={`Inquire about combination ${combo.code}`}
+                        <div className="flex flex-wrap gap-1.5">
+                          {combo.subjects.map((subj, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 text-xs font-semibold"
                             >
-                              <span>Inquire</span>
-                              <ArrowRight className="w-3 h-3" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              {subj}
+                            </span>
+                          ))}
+                        </div>
+
+                        {combo.recommendedCareers && (
+                          <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                            <span className="font-bold text-slate-800 dark:text-slate-100">Leads to:</span> {combo.recommendedCareers}
+                          </p>
+                        )}
+
+                        <button
+                          onClick={() => handleApplyCombo(combo.code)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition-colors"
+                        >
+                          <span>Inquire about {combo.code}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop & Tablet: official 6-column table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700 uppercase font-black tracking-wider text-[11px]">
+                        <th className="py-3.5 px-4 font-bold">Pathway</th>
+                        <th className="py-3.5 px-4 font-bold">Track</th>
+                        <th className="py-3.5 px-4 font-bold">Subject Combination</th>
+                        <th className="py-3.5 px-4 font-bold text-center">Code</th>
+                        <th className="py-3.5 px-4 font-bold text-center">Status</th>
+                        <th className="py-3.5 px-4 font-bold text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700/80">
+                      {filteredCombinations.map((combo) => {
+                        const isStem = combo.pathway === 'STEM';
+                        const maths = PATHWAY_METADATA[combo.pathway].mathematics;
+
+                        return (
+                          <tr
+                            key={combo.code}
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors group"
+                          >
+                            {/* Pathway Column */}
+                            <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold ${
+                                  isStem
+                                    ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
+                                    : 'bg-blue-100 text-blue-900 dark:bg-blue-500/20 dark:text-blue-200'
+                                }`}
+                              >
+                                {combo.pathway}
+                              </span>
+                            </td>
+
+                            {/* Track Column */}
+                            <td className="py-3.5 px-4 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                              <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono">
+                                {combo.track}
+                              </span>
+                            </td>
+
+                            {/* Subjects Column */}
+                            <td className="py-3.5 px-4 text-slate-900 dark:text-slate-100 font-medium">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                  <Calculator className="w-3 h-3" />
+                                  {maths}
+                                </span>
+                                {combo.subjects.map((subj, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="inline-block px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
+                                  >
+                                    {subj}
+                                  </span>
+                                ))}
+                              </div>
+                              {combo.recommendedCareers && (
+                                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 line-clamp-1 group-hover:line-clamp-none">
+                                  Leads to: {combo.recommendedCareers}
+                                </p>
+                              )}
+                            </td>
+
+                            {/* Code Column */}
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <span className="inline-block px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-300 border border-slate-300 dark:border-slate-600">
+                                {combo.code}
+                              </span>
+                            </td>
+
+                            {/* Status Column */}
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/70">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300" />
+                                <span>{combo.status}</span>
+                              </span>
+                            </td>
+
+                            {/* Action Column */}
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <button
+                                onClick={() => handleApplyCombo(combo.code)}
+                                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition-all hover:scale-105"
+                                title={`Inquire about combination ${combo.code}`}
+                              >
+                                <span>Inquire</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
@@ -563,10 +635,10 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
                           <span className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${badgeColor}`}>
                             {combo.pathway}
                           </span>
-                          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 font-mono mt-1">
+                          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 font-mono mt-1">
                             Track: {combo.track}
                           </p>
-                          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                             <Calculator className="w-3 h-3" />
                             {maths} (core)
                           </p>
@@ -574,7 +646,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
 
                         {/* Subject chips */}
                         <div className="space-y-1.5 pt-1">
-                          <p className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                          <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                             Choose 3 Subjects:
                           </p>
                           <div className="flex flex-wrap gap-1.5">
@@ -591,8 +663,8 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
 
                         {/* Career guidance */}
                         {combo.recommendedCareers && (
-                          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/80 text-[11px] text-slate-600 dark:text-slate-400">
-                            <span className="font-bold text-slate-800 dark:text-slate-200">Career Targets:</span> {combo.recommendedCareers}
+                          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300">
+                            <span className="font-bold text-slate-900 dark:text-slate-100">Career Targets:</span> {combo.recommendedCareers}
                           </div>
                         )}
                       </div>
@@ -616,7 +688,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
               <div className="p-12 text-center rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
                 <Search className="w-8 h-8 text-slate-400 mx-auto" />
                 <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">No matching approved combinations found</h4>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                <p className="text-xs text-slate-600 dark:text-slate-300 max-w-sm mx-auto">
                   Try searching for a different subject (e.g. "Physics", "Computer Studies", "French") or reset the pathway and track filters.
                 </p>
                 <button
@@ -680,7 +752,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
                   </button>
 
                   {isOpen && (
-                    <div className="px-5 pb-5 pt-1 text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-900/50">
+                    <div className="px-5 pb-5 pt-1 text-sm text-slate-700 dark:text-slate-200 leading-relaxed border-t border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-900/50">
                       {faq.answer}
                     </div>
                   )}

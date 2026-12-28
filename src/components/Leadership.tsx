@@ -45,7 +45,7 @@ export const Leadership: React.FC<LeadershipProps> = ({ profiles }) => {
             Visionary School <em>Leadership</em>
           </h2>
           <span className="section-rule" aria-hidden="true" />
-          <p className="text-[#5B5346] dark:text-[#A8A196] text-base sm:text-lg">
+          <p className="text-[#4a4338] dark:text-[#d3ccbc] text-base sm:text-lg">
             Guiding St. Teresa Gatura Girls with faith, integrity, academic rigour, and a steadfast devotion to student success.
           </p>
         </div>
@@ -85,7 +85,7 @@ export const Leadership: React.FC<LeadershipProps> = ({ profiles }) => {
                 <h3 className="text-2xl sm:text-3xl font-extrabold text-[#161311] dark:text-[#F3F0E9]">
                   {currentLeader.name}
                 </h3>
-                <p className="text-sm text-[#5B5346] dark:text-[#A8A196] font-medium">
+                <p className="text-sm text-[#4a4338] dark:text-[#d3ccbc] font-medium">
                   {currentLeader.title}
                 </p>
               </div>
@@ -98,7 +98,7 @@ export const Leadership: React.FC<LeadershipProps> = ({ profiles }) => {
                 </p>
               </div>
 
-              <p className="text-sm sm:text-base text-[#5B5346] dark:text-[#A8A196] leading-relaxed font-light">
+              <p className="text-sm sm:text-base text-[#4a4338] dark:text-[#d3ccbc] leading-relaxed font-light">
                 {currentLeader.bio}
               </p>
 
@@ -108,7 +108,7 @@ export const Leadership: React.FC<LeadershipProps> = ({ profiles }) => {
 
           {/* Navigation Arrows for Leaders */}
           <div className="flex justify-between items-center mt-8 pt-6 border-t border-[#E5DFD2] dark:border-slate-700">
-            <div className="text-xs text-[#5B5346] dark:text-[#A8A196] font-medium" aria-live="polite">
+            <div className="text-xs text-[#4a4338] dark:text-[#d3ccbc] font-medium" aria-live="polite">
               Profile {selectedIndex + 1} of {sortedProfiles.length}
             </div>
             <div className="flex space-x-3">

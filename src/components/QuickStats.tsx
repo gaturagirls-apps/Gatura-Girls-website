@@ -113,7 +113,7 @@ export const QuickStats: React.FC = () => {
                   <CountUp value={stat.value} start={visible} />
                 </p>
                 <p className="mt-2 text-sm font-semibold text-[#14120f] dark:text-[#f3f0e9]">{stat.label}</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#5b5346] dark:text-[#a8a196]">
+                <p className="mt-1 text-xs leading-relaxed text-[#4a4338] dark:text-[#d3ccbc]">
                   {stat.description}
                 </p>
               </div>

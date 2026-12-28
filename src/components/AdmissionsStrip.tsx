@@ -43,7 +43,7 @@ export const AdmissionsStrip: React.FC = () => {
               <>Grade 10 CBC Senior Secondary Placement</>
             )}
           </h2>
-          <p className="text-sm font-light leading-relaxed text-white/75 sm:text-base">
+          <p className="text-sm font-light leading-relaxed text-white/90 sm:text-base">
             {season
               ? `Planning ahead for ${year}? Speak to our administration about Grade 10 placement, requirements and the subject combinations we offer.`
               : 'Speak to our administration about Grade 10 placement, requirements and the subject combinations we offer.'}

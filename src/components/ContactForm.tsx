@@ -21,10 +21,6 @@ import {
   CheckCircle2,
   MessageCircle,
   MessageSquareText,
-  Facebook,
-  Twitter,
-  Instagram,
-  Youtube,
   ExternalLink,
   Copy,
   Check,
@@ -315,39 +311,49 @@ export const ContactForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Social Channels */}
+              {/* Quick Direct Channels */}
               <div className="pt-6 border-t border-slate-300 dark:border-slate-800 space-y-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                  Social Media Channels
+                  Quick Direct Channels
                 </p>
-                <div className="flex space-x-3">
+                <div className="flex flex-wrap gap-2.5">
                   <a
-                    href="#"
-                    aria-label="Facebook"
-                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                    href={`https://wa.me/${SCHOOL_PHONE_RAW}?text=${encodeURIComponent(
+                      'Hello St. Teresa Gatura Girls Senior School, I have a parent enquiry.'
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="WhatsApp"
+                    className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#25D366] hover:text-slate-950 text-slate-700 dark:text-white text-xs font-bold transition-colors border border-slate-200 dark:border-slate-700"
                   >
-                    <Facebook className="w-4 h-4" />
+                    <MessageCircle className="w-4 h-4" />
+                    <span>WhatsApp</span>
                   </a>
                   <a
-                    href="#"
-                    aria-label="Twitter"
-                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                    href={`tel:+${SCHOOL_PHONE_RAW}`}
+                    aria-label="Call Office"
+                    className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-white text-xs font-bold transition-colors border border-slate-200 dark:border-slate-700"
                   >
-                    <Twitter className="w-4 h-4" />
+                    <Phone className="w-4 h-4" />
+                    <span>Call</span>
                   </a>
                   <a
-                    href="#"
-                    aria-label="Instagram"
-                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                    href={`mailto:${SCHOOL_EMAIL}`}
+                    aria-label="Send Email"
+                    className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-white text-xs font-bold transition-colors border border-slate-200 dark:border-slate-700"
                   >
-                    <Instagram className="w-4 h-4" />
+                    <Mail className="w-4 h-4" />
+                    <span>Email</span>
                   </a>
                   <a
-                    href="#"
-                    aria-label="YouTube"
-                    className="p-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-500 hover:text-white text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-transparent"
+                    href="https://www.google.com/maps?q=-0.859845,36.860207"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Google Maps Directions"
+                    className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-white text-xs font-bold transition-colors border border-slate-200 dark:border-slate-700"
                   >
-                    <Youtube className="w-4 h-4" />
+                    <MapPin className="w-4 h-4" />
+                    <span>Directions</span>
                   </a>
                 </div>
               </div>
