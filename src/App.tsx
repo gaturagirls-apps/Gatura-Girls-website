@@ -2,26 +2,32 @@
  * St. Teresa Gatura Girls Senior School Website
  * License: Apache-2.0
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { MessageCircle, X } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { BannerSlider } from './components/BannerSlider';
 import { QuickStats } from './components/QuickStats';
 import { AdmissionsStrip } from './components/AdmissionsStrip';
 import { Leadership } from './components/Leadership';
-import { FAQAccordion } from './components/FAQAccordion';
+import { FAQAccordion, CombinationInquiryPayload } from './components/FAQAccordion';
 import { WeatherLocation } from './components/WeatherLocation';
 import { GalleryGrid } from './components/GalleryGrid';
 import { NewsJobsSection } from './components/NewsJobsSection';
-import { ContactForm } from './components/ContactForm';
+import { ContactForm, ContactPrefill } from './components/ContactForm';
 import { SchoolVideos } from './components/SchoolVideos';
-import { AdminPanel } from './components/AdminPanel';
 import { Footer } from './components/Footer';
 import { JourneyLoader } from './components/JourneyLoader';
 import { INITIAL_FAQS, INITIAL_LINKS } from './data/initialData';
 import { LOCAL_GALLERY, LOCAL_HERO_SLIDES } from './data/localFallback';
 import { FAQItem, UsefulLink } from './types';
 import { useAppData } from './hooks/useAppData';
+import { SCHOOL_PHONE_RAW } from './utils/enquiries';
+
+// Code-split Admin Console so public visitors never download admin/editor JS
+const AdminPanel = lazy(() =>
+  import('./components/AdminPanel').then((mod) => ({ default: mod.AdminPanel }))
+);
 
 export default function App() {
   const {
@@ -65,6 +71,36 @@ export default function App() {
   
   const [activeSection, setActiveSection] = useState('hero');
   const [adminOpen, setAdminOpen] = useState(false);
+  const [warningDismissed, setWarningDismissed] = useState(false);
+  const [contactPrefill, setContactPrefill] = useState<ContactPrefill | null>(null);
+
+  useEffect(() => {
+    if (offlineWarning) setWarningDismissed(false);
+  }, [offlineWarning]);
+
+  // Dynamic canonical & og:url for accurate SEO on whichever domain hosts the site
+  useEffect(() => {
+    try {
+      const canonicalUrl = window.location.origin + window.location.pathname;
+      let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'canonical';
+        document.head.appendChild(link);
+      }
+      link.href = canonicalUrl;
+
+      let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+      if (!ogUrl) {
+        ogUrl = document.createElement('meta');
+        ogUrl.setAttribute('property', 'og:url');
+        document.head.appendChild(ogUrl);
+      }
+      ogUrl.content = canonicalUrl;
+    } catch {
+      // ignore DOM edge cases
+    }
+  }, []);
 
   // Handle Dark Mode HTML class
   useEffect(() => {
@@ -141,14 +177,37 @@ export default function App() {
     if (elem) elem.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleInquireCombination = (combo: CombinationInquiryPayload) => {
+    setContactPrefill({
+      subject: 'Grade 10 CBC Placement',
+      message: `Hello St. Teresa Gatura Girls administration, I would like to inquire about subject combination ${combo.code} (${combo.pathway} – ${combo.track}): ${combo.subjects.join(', ')}.`,
+      token: Date.now(),
+    });
+  };
+
+  const quickWhatsAppUrl = `https://wa.me/${SCHOOL_PHONE_RAW}?text=${encodeURIComponent(
+    'Hello St. Teresa Gatura Girls Senior School, I would like to make an enquiry.'
+  )}`;
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] dark:bg-slate-950 text-[#14120F] dark:text-[#F3F0E9] transition-colors font-sans selection:bg-gold-400/40">
       
       <JourneyLoader />
 
-      {offlineWarning && (
-        <div className="fixed top-0 left-0 right-0 z-[100] bg-amber-500 text-amber-950 px-4 py-2 text-center text-sm font-semibold shadow-md">
-          Latest content is temporarily unavailable. Displaying previously cached information.
+      {offlineWarning && !warningDismissed && !adminOpen && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-4 right-20 sm:right-auto sm:max-w-md z-40 flex items-center justify-between gap-3 rounded-2xl bg-amber-500 text-amber-950 px-4 py-3 text-xs sm:text-sm font-semibold shadow-xl border border-amber-600/30"
+        >
+          <span>Latest updates are temporarily unavailable. Showing cached school info.</span>
+          <button
+            type="button"
+            onClick={() => setWarningDismissed(true)}
+            aria-label="Dismiss notice"
+            className="p-1 rounded-lg hover:bg-amber-600/20 shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -187,8 +246,9 @@ export default function App() {
         <Leadership profiles={leadership} />
 
         {/* 7. CBC Senior Secondary Pathways & FAQ Accordion */}
-        <FAQAccordion 
-          faqs={faqs} 
+        <FAQAccordion
+          faqs={faqs}
+          onInquireCombination={handleInquireCombination}
         />
 
         {/* 8. Location, Live Google Map, Altitude & Weather Widget */}
@@ -223,7 +283,7 @@ export default function App() {
         />
 
         {/* 11. Contact Us & Instant Form */}
-        <ContactForm />
+        <ContactForm prefill={contactPrefill} />
       </main>
 
       {/* Footer */}
@@ -231,39 +291,58 @@ export default function App() {
         onOpenAdmin={() => setAdminOpen(true)}
       />
 
-      {/* Admin Panel Modal */}
-      <AdminPanel
-        isOpen={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        news={news}
-        jobs={jobs}
-        banners={banners}
-        gallery={gallery}
-        leadership={leadership}
-        heroSlides={heroSlides}
-        featuredVideos={featuredVideos}
-        links={links}
-        onRefreshData={refreshData}
-        galleryCount={galleryCount}
-        newsCount={newsCount}
-        jobsCount={jobsCount}
-        galleryHasMore={galleryHasMore}
-        loadingMoreGallery={loadingMoreGallery}
-        onLoadMoreGallery={onLoadMoreGallery}
-        newsHasMore={newsHasMore}
-        loadingMoreNews={loadingMoreNews}
-        onLoadMoreNews={onLoadMoreNews}
-        jobsHasMore={jobsHasMore}
-        loadingMoreJobs={loadingMoreJobs}
-        onLoadMoreJobs={onLoadMoreJobs}
-        setNews={(data) => updateCollection('news', data)}
-        setJobs={(data) => updateCollection('jobs', data)}
-        setBanners={(data) => updateCollection('banners', data)}
-        setGallery={(data) => updateCollection('gallery', data)}
-        setLeadership={(data) => updateCollection('leadership', data)}
-        setHeroSlides={(data) => updateCollection('heroSlides', data)}
-        setFeaturedVideos={(data) => updateCollection('featuredVideos', data)}
-      />
+      {/* Quick Floating WhatsApp Button (hidden while Admin Console is open) */}
+      {!adminOpen && (
+        <a
+          href={quickWhatsAppUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat with St. Teresa Gatura Girls on WhatsApp"
+          title="WhatsApp School Office"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1fb858] text-slate-950 font-bold text-xs px-4 py-3.5 shadow-xl shadow-black/25 transition-transform duration-300 hover:scale-105"
+        >
+          <MessageCircle className="w-5 h-5" />
+          <span className="hidden sm:inline">WhatsApp Us</span>
+        </a>
+      )}
+
+      {/* Admin Panel Modal (lazy-loaded only when opened) */}
+      {adminOpen && (
+        <Suspense fallback={null}>
+          <AdminPanel
+            isOpen={adminOpen}
+            onClose={() => setAdminOpen(false)}
+            news={news}
+            jobs={jobs}
+            banners={banners}
+            gallery={gallery}
+            leadership={leadership}
+            heroSlides={heroSlides}
+            featuredVideos={featuredVideos}
+            links={links}
+            onRefreshData={refreshData}
+            galleryCount={galleryCount}
+            newsCount={newsCount}
+            jobsCount={jobsCount}
+            galleryHasMore={galleryHasMore}
+            loadingMoreGallery={loadingMoreGallery}
+            onLoadMoreGallery={onLoadMoreGallery}
+            newsHasMore={newsHasMore}
+            loadingMoreNews={loadingMoreNews}
+            onLoadMoreNews={onLoadMoreNews}
+            jobsHasMore={jobsHasMore}
+            loadingMoreJobs={loadingMoreJobs}
+            onLoadMoreJobs={onLoadMoreJobs}
+            setNews={(data) => updateCollection('news', data)}
+            setJobs={(data) => updateCollection('jobs', data)}
+            setBanners={(data) => updateCollection('banners', data)}
+            setGallery={(data) => updateCollection('gallery', data)}
+            setLeadership={(data) => updateCollection('leadership', data)}
+            setHeroSlides={(data) => updateCollection('heroSlides', data)}
+            setFeaturedVideos={(data) => updateCollection('featuredVideos', data)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

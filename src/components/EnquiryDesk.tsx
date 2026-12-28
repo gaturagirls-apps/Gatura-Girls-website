@@ -170,11 +170,23 @@ export const EnquiryDesk: React.FC<EnquiryDeskProps> = ({
         });
       } catch (err: any) {
         console.error('Failed to load enquiries:', err);
-        setError(
-          err?.message?.includes('index')
-            ? 'This filter requires the Firestore composite index (status + createdAt). Switch back to "All" or deploy firestore.indexes.json.'
-            : 'Unable to load parent enquiries right now. Please confirm you are signed in with an authorized admin email.'
-        );
+        const rawMsg = String(err?.message || err || '');
+        const lowerMsg = rawMsg.toLowerCase();
+        if (lowerMsg.includes('quota exceeded') || lowerMsg.includes('resource-exhausted') || lowerMsg.includes('free daily')) {
+          setError(
+            'Daily free Firestore quota has been exceeded for this project. Quota resets at midnight Pacific Time—your enquiries are safe in Firestore and will load again after reset or plan upgrade.'
+          );
+        } else if (lowerMsg.includes('index')) {
+          setError(
+            'This filter requires the Firestore composite index (status + createdAt). Switch back to "All" or deploy firestore.indexes.json.'
+          );
+        } else if (lowerMsg.includes('missing or insufficient permissions') || lowerMsg.includes('permission-denied')) {
+          setError(
+            'Unable to load parent enquiries due to permissions. Please confirm you are signed in with a verified authorized admin email (gaturagirls@gmail.com or frankmuthomi30@gmail.com).'
+          );
+        } else {
+          setError('Unable to load parent enquiries right now. Please try again in a moment.');
+        }
       } finally {
         setLoading(false);
         setLoadingMore(false);

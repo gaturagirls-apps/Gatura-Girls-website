@@ -67,7 +67,7 @@ interface CountsState {
   timestamp: number;
 }
 
-const GALLERY_CATEGORY_LIST = ['Academics', 'Facilities', 'Sports', 'Events', 'Student Life'] as const;
+// Per-category server counts removed to keep daily Firestore reads minimal; total counts are cached.
 
 function inBackoff(): boolean {
   try {
@@ -369,33 +369,27 @@ export function useAppData() {
       }
 
       const cachedCounts = loadCachedCounts();
-      const countsStale = now - cachedCounts.timestamp > CACHE_TTL.news;
+      const countsStale = now - cachedCounts.timestamp > CACHE_TTL.gallery;
       if (force || countsStale) {
         tasks.push(
           Promise.all([
             newsService.count(),
             jobsService.count(),
             galleryService.count(),
-            ...GALLERY_CATEGORY_LIST.map((cat) =>
-              galleryService.count([{ field: 'category', op: '==', value: cat }])
-            ),
           ])
-            .then(([newsTotal, jobsTotal, galleryTotal, ...catCounts]) => {
-              const galleryByCategory: Record<string, number> = { All: galleryTotal };
-              GALLERY_CATEGORY_LIST.forEach((cat, idx) => {
-                galleryByCategory[cat] = catCounts[idx] ?? 0;
-              });
+            .then(([newsTotal, jobsTotal, galleryTotal]) => {
               const nextState = {
                 news: newsTotal,
                 jobs: jobsTotal,
                 gallery: galleryTotal,
-                galleryByCategory,
+                galleryByCategory: { All: galleryTotal },
               };
               setCounts(nextState);
               saveCachedCounts({ ...nextState, timestamp: Date.now() });
             })
             .catch((err) => {
               console.warn('Failed to fetch collection counts:', err);
+              hadError = true;
             })
         );
       }

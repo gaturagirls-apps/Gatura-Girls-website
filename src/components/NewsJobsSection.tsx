@@ -177,6 +177,8 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
                   {item.imageUrl && (
                     <div className="relative h-56 overflow-hidden">
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={item.imageUrl}
                         alt={item.title}
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"

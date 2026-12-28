@@ -1,0 +1,21 @@
+{
+  "name": "St. Teresa Gatura Girls Senior School",
+  "short_name": "Gatura Girls",
+  "description": "Catholic CBC senior secondary school in Gatanga Sub-County, Murang'a County, Kenya.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#113b29",
+  "theme_color": "#185038",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -38,10 +38,20 @@ interface SubmittedReceipt {
   message: string;
 }
 
+export interface ContactPrefill {
+  subject: string;
+  message: string;
+  token: number;
+}
+
+interface ContactFormProps {
+  prefill?: ContactPrefill | null;
+}
+
 const CHANNEL_ORDER: EnquiryChannel[] = ['whatsapp', 'sms', 'call', 'email'];
 const COOLDOWN_SECONDS = 15;
 
-export const ContactForm: React.FC = () => {
+export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -58,6 +68,17 @@ export const ContactForm: React.FC = () => {
   const [copiedRef, setCopiedRef] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setReceipt(null);
+    setError(null);
+    setFormData((prev) => ({
+      ...prev,
+      subject: prefill.subject,
+      message: prefill.message,
+    }));
+  }, [prefill]);
 
   useEffect(() => {
     if (cooldown <= 0) return;

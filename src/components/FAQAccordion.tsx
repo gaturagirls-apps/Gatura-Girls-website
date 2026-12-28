@@ -24,11 +24,19 @@ import {
   CORE_FOUNDATION_SUBJECTS
 } from '../data/approvedPathways';
 
-interface FAQAccordionProps {
-  faqs: FAQItem[];
+export interface CombinationInquiryPayload {
+  code: string;
+  pathway: string;
+  track: string;
+  subjects: string[];
 }
 
-export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
+interface FAQAccordionProps {
+  faqs: FAQItem[];
+  onInquireCombination?: (combo: CombinationInquiryPayload) => void;
+}
+
+export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs, onInquireCombination }) => {
   // FAQ state
   const [openFaqId, setOpenFaqId] = useState<string | null>(faqs[0]?.id || null);
   const [selectedFaqCategory, setSelectedFaqCategory] = useState<string>('All');
@@ -89,7 +97,16 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs }) => {
   const socialCount = APPROVED_COMBINATIONS.filter(c => c.pathway === 'SOCIAL SCIENCES').length;
   const pathwayCount = Object.keys(PATHWAY_METADATA).length;
 
-  const handleApplyCombo = (_code: string) => {
+  const handleApplyCombo = (code: string) => {
+    const combo = APPROVED_COMBINATIONS.find((c) => c.code === code);
+    if (combo && onInquireCombination) {
+      onInquireCombination({
+        code: combo.code,
+        pathway: combo.pathway,
+        track: combo.track,
+        subjects: combo.subjects,
+      });
+    }
     const elem = document.getElementById('contact');
     if (elem) {
       elem.scrollIntoView({ behavior: 'smooth' });

@@ -148,8 +148,10 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
                 className="group relative rounded-2xl overflow-hidden aspect-[4/3] cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-1 bg-slate-200 dark:bg-slate-800"
                 onClick={() => openLightbox(idx)}
               >
-                <img loading="lazy" 
-                  src={item.imageUrl} 
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={item.imageUrl}
                   alt={item.title}
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                 />

@@ -7,7 +7,6 @@ import {
   onAuthStateChanged,
   User,
 } from '../firebase';
-import { messagesService } from '../services/firebaseService';
 import {
   NewsItem,
   JobPosting,
@@ -208,11 +207,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       !hasRefreshedOnOpenRef.current
     ) {
       hasRefreshedOnOpenRef.current = true;
-      onRefreshData(true);
-      messagesService
-        .count([{ field: 'status', op: '==', value: 'unread' }])
-        .then((count) => setUnreadCount(count))
-        .catch(() => {});
+      onRefreshData(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isAuthenticated]);
@@ -232,8 +227,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         );
       }
     } catch (err: any) {
-      if (err?.code !== 'auth/popup-closed-by-user') {
-        setLoginError('Google sign-in could not be completed. Please try again.');
+      const code = err?.code as string | undefined;
+      console.error('Google sign-in error:', code || err);
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      if (code === 'auth/unauthorized-domain') {
+        setLoginError(
+          `This domain (${window.location.hostname}) is not authorized for Google Sign-In yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setLoginError(
+          'Sign-in popup was blocked by the browser. Please allow popups for this site and try again.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setLoginError(
+          'Google Sign-In is disabled in Firebase Authentication. Enable the Google provider in Firebase Console.'
+        );
+      } else if (code === 'auth/invalid-api-key' || code === 'auth/configuration-not-found') {
+        setLoginError(
+          'Firebase Authentication configuration is invalid or missing. Verify your hosted config matches Firebase project forward-falcon-w9v0l.'
+        );
+      } else {
+        setLoginError(
+          `Google sign-in failed${code ? ` (${code})` : ''}. Please try again.`
+        );
       }
     } finally {
       setAuthSubmitting(false);
