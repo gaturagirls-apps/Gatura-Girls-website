@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   MapPin,
   CloudSun,
@@ -11,6 +11,8 @@ import {
   RefreshCw,
   Sun,
   CloudRain,
+  CloudDrizzle,
+  CloudSnow,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -19,9 +21,8 @@ import {
   Sunset,
   Car,
   Bus,
-  Umbrella,
+  Umbrella
 } from 'lucide-react';
-import { WeatherData, WeatherHourlyPoint } from '../types';
 
 const GATURA_LAT = -0.859845;
 const GATURA_LON = 36.860207;
@@ -29,44 +30,89 @@ const GATURA_LON = 36.860207;
 const glassPanel =
   'bg-white/75 dark:bg-slate-800/60 backdrop-blur-2xl backdrop-saturate-150 border border-slate-200 dark:border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.6),0_8px_24px_-6px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_8px_24px_-6px_rgba(0,0,0,0.45)]';
 
-const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
-const degToCompass = (deg: number) => COMPASS_POINTS[Math.round(deg / 45) % 8];
+interface HourlyWeatherPoint {
+  timeLabel: string;
+  temp: number;
+  precipProb?: number;
+  weatherCode: number;
+  isDay: boolean;
+}
 
-/** Official Open-Meteo / WMO Weather interpretation codes */
-const describeWeatherCode = (code: number): string => {
-  switch (code) {
-    case 0:  return 'Clear Sky';
-    case 1:  return 'Mainly Clear';
-    case 2:  return 'Partly Cloudy';
-    case 3:  return 'Overcast';
-    case 45: return 'Fog';
-    case 48: return 'Depositing Rime Fog';
-    case 51: return 'Light Drizzle';
-    case 53: return 'Moderate Drizzle';
-    case 55: return 'Dense Drizzle';
-    case 56: return 'Light Freezing Drizzle';
-    case 57: return 'Dense Freezing Drizzle';
-    case 61: return 'Slight Rain';
-    case 63: return 'Moderate Rain';
-    case 65: return 'Heavy Rain';
-    case 66: return 'Light Freezing Rain';
-    case 67: return 'Heavy Freezing Rain';
-    case 71: return 'Slight Snowfall';
-    case 73: return 'Moderate Snowfall';
-    case 75: return 'Heavy Snowfall';
-    case 77: return 'Snow Grains';
-    case 80: return 'Slight Rain Showers';
-    case 81: return 'Moderate Rain Showers';
-    case 82: return 'Violent Rain Showers';
-    case 85: return 'Slight Snow Showers';
-    case 86: return 'Heavy Snow Showers';
-    case 95: return 'Thunderstorm';
-    case 96: return 'Thunderstorm with Slight Hail';
-    case 97: return 'Heavy Thunderstorm';
-    case 99: return 'Thunderstorm with Heavy Hail';
-    default: return 'Mountain Breeze';
-  }
+interface WeatherSnapshot {
+  temperature: number;
+  feelsLike: number;
+  humidity: number;
+  windSpeed: number;
+  windDirection: string;
+  windGusts?: number;
+  cloudCover: number;
+  precipitationProb?: number;
+  recentPrecipitationMm?: number;
+  precipitationIntervalMinutes?: number;
+  tempHigh?: number;
+  tempLow?: number;
+  sunrise?: string;
+  sunset?: string;
+  condition: string;
+  isDay: boolean;
+  weatherCode: number;
+  hourly: HourlyWeatherPoint[];
+  updatedAt: string;
+  altitudeMeters?: number;
+  altitudeFeet?: number;
+}
+
+interface OpenMeteoResponse {
+  current?: Record<string, unknown>;
+  hourly?: Record<string, unknown>;
+  daily?: Record<string, unknown>;
+  elevation?: unknown;
+}
+
+const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const degToCompass = (deg: number): string => {
+  const normalized = ((deg % 360) + 360) % 360;
+  return COMPASS_POINTS[Math.round(normalized / 45) % 8];
 };
+
+const WEATHER_DESCRIPTIONS: Record<number, string> = {
+  0: 'Clear sky',
+  1: 'Mainly clear',
+  2: 'Partly cloudy',
+  3: 'Overcast',
+  45: 'Fog',
+  48: 'Rime fog',
+  51: 'Light drizzle',
+  53: 'Moderate drizzle',
+  55: 'Dense drizzle',
+  56: 'Light freezing drizzle',
+  57: 'Dense freezing drizzle',
+  61: 'Slight rain',
+  63: 'Moderate rain',
+  65: 'Heavy rain',
+  66: 'Light freezing rain',
+  67: 'Heavy freezing rain',
+  71: 'Slight snowfall',
+  73: 'Moderate snowfall',
+  75: 'Heavy snowfall',
+  77: 'Snow grains',
+  80: 'Slight rain showers',
+  81: 'Moderate rain showers',
+  82: 'Violent rain showers',
+  85: 'Slight snow showers',
+  86: 'Heavy snow showers',
+  95: 'Thunderstorm',
+  96: 'Thunderstorm with slight hail',
+  99: 'Thunderstorm with heavy hail',
+};
+
+const describeWeatherCode = (code: number): string =>
+  WEATHER_DESCRIPTIONS[code] ?? 'Conditions unavailable';
+
+const isSnowCode = (code: number): boolean => [71, 73, 75, 77, 85, 86].includes(code);
+const isDrizzleCode = (code: number): boolean => [51, 53, 55, 56, 57].includes(code);
+const isRainCode = (code: number): boolean =>
+  [61, 63, 65, 66, 67, 80, 81, 82].includes(code);
 
 const getGaturaHour = (): number => {
   try {
@@ -75,7 +121,7 @@ const getGaturaHour = (): number => {
       hour: '2-digit',
       hour12: false,
     }).formatToParts(new Date());
-    return Number(parts.find((p) => p.type === 'hour')?.value ?? 12);
+    return Number(parts.find((part) => part.type === 'hour')?.value ?? 12);
   } catch {
     return 12;
   }
@@ -85,7 +131,7 @@ const getGaturaClock = (): string => {
   try {
     return new Intl.DateTimeFormat('en-KE', {
       timeZone: 'Africa/Nairobi',
-      hour: '2-digit',
+      hour: 'numeric',
       minute: '2-digit',
       hour12: true,
     }).format(new Date());
@@ -98,28 +144,76 @@ const formatIsoClock = (iso?: string): string => {
   if (!iso || !iso.includes('T')) return '';
   const hhmm = iso.split('T')[1]?.slice(0, 5);
   if (!hhmm) return '';
-  const [hStr, mStr] = hhmm.split(':');
-  const h = Number(hStr);
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 || 12;
-  return `${h12}:${mStr} ${suffix}`;
+  const [hourString, minuteString] = hhmm.split(':');
+  const hour = Number(hourString);
+  if (!Number.isFinite(hour)) return '';
+  const suffix = hour >= 12 ? 'PM' : 'AM';
+  const hour12 = hour % 12 || 12;
+  return `${hour12}:${minuteString} ${suffix}`;
+};
+
+const shortHourLabel = (iso: string): string => formatIsoClock(iso).replace(':00 ', ' ');
+
+const formatHourRange = (startIso: string, endIso: string): string => {
+  const start = shortHourLabel(startIso);
+  const end = shortHourLabel(endIso);
+  const startPeriod = start.slice(-2);
+  const endPeriod = end.slice(-2);
+  return startPeriod === endPeriod
+    ? `${start.replace(/ (AM|PM)$/, '')}–${end}`
+    : `${start}–${end}`;
+};
+
+const isDayAtIsoTime = (iso: string, sunrise?: string, sunset?: string): boolean => {
+  const time = iso.slice(11, 16);
+  const sunriseTime = sunrise?.slice(11, 16);
+  const sunsetTime = sunset?.slice(11, 16);
+  if (time && sunriseTime && sunsetTime) {
+    return time >= sunriseTime && time < sunsetTime;
+  }
+  const hour = Number(iso.slice(11, 13));
+  return Number.isFinite(hour) ? hour >= 6 && hour < 18 : true;
+};
+
+const getWeatherIcon = (code: number, isDay: boolean) => {
+  if (code >= 95) return CloudLightning;
+  if (isSnowCode(code)) return CloudSnow;
+  if (isDrizzleCode(code)) return CloudDrizzle;
+  if (isRainCode(code)) return CloudRain;
+  if (code === 45 || code === 48) return CloudFog;
+  if (code === 3) return Cloud;
+  if (code === 0) return isDay ? Sun : Moon;
+  if (code === 1 || code === 2) return isDay ? CloudSun : Cloud;
+  return Cloud;
 };
 
 const renderMiniIcon = (code: number, isDay = true) => {
-  if (code >= 95) return <CloudLightning className="w-4 h-4 text-amber-200" />;
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
-    return <CloudRain className="w-4 h-4 text-sky-200" />;
-  }
-  if (code === 45 || code === 48) return <CloudFog className="w-4 h-4 text-slate-200" />;
-  if (code === 3) return <Cloud className="w-4 h-4 text-slate-200" />;
-  if (code === 0 || code === 1) {
-    return isDay
-      ? <Sun className="w-4 h-4 text-amber-200" />
-      : <Moon className="w-4 h-4 text-indigo-100" />;
-  }
-  return isDay
-    ? <CloudSun className="w-4 h-4 text-amber-100" />
-    : <Cloud className="w-4 h-4 text-slate-200" />;
+  const WeatherIcon = getWeatherIcon(code, isDay);
+  const iconColor = code >= 95
+    ? 'text-amber-200'
+    : isSnowCode(code)
+      ? 'text-cyan-100'
+      : isDrizzleCode(code) || isRainCode(code)
+        ? 'text-sky-200'
+        : code === 0
+          ? 'text-amber-200'
+          : 'text-slate-100';
+  return <WeatherIcon className={`w-4 h-4 ${iconColor}`} />;
+};
+
+const readNumber = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+const readString = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.length > 0 ? value : undefined;
+
+const readArrayValue = (
+  source: Record<string, unknown> | undefined,
+  key: string,
+  index: number
+): unknown => {
+  const value = source?.[key];
+  return Array.isArray(value) ? value[index] : undefined;
 };
 
 const RAIN_DROPS = [
@@ -150,136 +244,215 @@ const STARS = [
 ];
 
 export const WeatherLocation: React.FC = () => {
-  const [weather, setWeather] = useState<WeatherData>({
-    temperature: 19,
-    condition: 'Mountain Climate',
-    humidity: 68,
-    windSpeed: 11,
-    precipitationProb: 20,
-    altitudeMeters: 1880,
-    altitudeFeet: 6168,
-    locationName: 'Gatura, Gatanga Sub-County',
-    subCounty: 'Gatanga',
-    county: "Murang'a County, Kenya",
-    cloudCover: 40,
-    isDay: getGaturaHour() >= 6 && getGaturaHour() < 19,
-    weatherCode: 2,
-    isLive: false,
-  });
-
+  // No synthetic/default readings: values appear only after the API returns valid data.
+  const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
   const [loadingWeather, setLoadingWeather] = useState(true);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
   const [clock, setClock] = useState(() => getGaturaClock());
-  const [lastFetchFailed, setLastFetchFailed] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
 
   const fetchGaturaWeather = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoadingWeather(true);
-    setLastFetchFailed(false);
 
     try {
-      const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${GATURA_LAT}&longitude=${GATURA_LON}` +
-        `&timezone=Africa%2FNairobi&forecast_days=2` +
-        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover,is_day,precipitation` +
-        `&hourly=temperature_2m,weather_code,precipitation_probability` +
-        `&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset`;
+      const params = new URLSearchParams({
+        latitude: String(GATURA_LAT),
+        longitude: String(GATURA_LON),
+        timezone: 'Africa/Nairobi',
+        forecast_days: '2',
+        temperature_unit: 'celsius',
+        wind_speed_unit: 'kmh',
+        precipitation_unit: 'mm',
+        current: [
+          'temperature_2m',
+          'apparent_temperature',
+          'relative_humidity_2m',
+          'weather_code',
+          'wind_speed_10m',
+          'wind_direction_10m',
+          'wind_gusts_10m',
+          'cloud_cover',
+          'is_day',
+          'precipitation',
+        ].join(','),
+        hourly: [
+          'temperature_2m',
+          'weather_code',
+          'precipitation_probability',
+          'is_day',
+        ].join(','),
+        daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset',
+      });
 
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Weather API unavailable');
-
-      const data = await res.json();
-      const c = data.current;
-      const code = Number(c.weather_code ?? 2);
-
-      // Find the current hour index
-      const hourlyTimes: string[] = data.hourly?.time ?? [];
-      const currentHourPrefix = typeof c.time === 'string' ? c.time.slice(0, 13) : '';
-      let startIdx = hourlyTimes.findIndex((t) => t.startsWith(currentHourPrefix));
-      if (startIdx < 0) startIdx = 0;
-
-      // Next 4 upcoming hours
-      const upcomingHourly: WeatherHourlyPoint[] = [];
-      for (let i = startIdx + 1; i <= startIdx + 4 && i < hourlyTimes.length; i++) {
-        const hh = hourlyTimes[i]?.split('T')[1]?.slice(0, 2) ?? '00';
-        const hNum = Number(hh);
-        const h12 = hNum % 12 || 12;
-        const suffix = hNum >= 12 ? 'PM' : 'AM';
-
-        upcomingHourly.push({
-          timeLabel: `${h12} ${suffix}`,
-          temp: Math.round(data.hourly.temperature_2m?.[i] ?? c.temperature_2m),
-          precipProb: Math.round(data.hourly.precipitation_probability?.[i] ?? 0),
-          weatherCode: Number(data.hourly.weather_code?.[i] ?? code),
-        });
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, {
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        throw new Error(`Weather service returned HTTP ${response.status}`);
       }
 
-      const currentPrecipProb = Math.round(
-        data.hourly?.precipitation_probability?.[startIdx] ?? 0
-      );
+      const data = (await response.json()) as OpenMeteoResponse;
+      const current = data.current;
+      if (!current) throw new Error('The weather response did not include current conditions.');
 
-      setWeather((prev) => ({
-        ...prev,
-        temperature: Math.round(c.temperature_2m),
-        feelsLike: Math.round(c.apparent_temperature ?? c.temperature_2m),
-        humidity: Math.round(c.relative_humidity_2m),
-        windSpeed: Math.round(c.wind_speed_10m),
-        windDirection: degToCompass(Number(c.wind_direction_10m ?? 0)),
-        precipitation: Number(c.precipitation ?? 0),
-        precipitationProb: currentPrecipProb,
-        tempHigh: Math.round(data.daily?.temperature_2m_max?.[0] ?? c.temperature_2m),
-        tempLow: Math.round(data.daily?.temperature_2m_min?.[0] ?? c.temperature_2m),
-        sunrise: formatIsoClock(data.daily?.sunrise?.[0]),
-        sunset: formatIsoClock(data.daily?.sunset?.[0]),
-        condition: describeWeatherCode(code),
-        cloudCover: Math.round(c.cloud_cover ?? 35),
-        isDay: c.is_day === 1,
-        weatherCode: code,
+      const temperature = readNumber(current.temperature_2m);
+      const feelsLike = readNumber(current.apparent_temperature);
+      const humidity = readNumber(current.relative_humidity_2m);
+      const windSpeed = readNumber(current.wind_speed_10m);
+      const windDirectionDegrees = readNumber(current.wind_direction_10m);
+      const cloudCover = readNumber(current.cloud_cover);
+      const weatherCode = readNumber(current.weather_code);
+      const currentTime = readString(current.time);
+
+      // Do not quietly substitute sample values when a required reading is absent.
+      if (
+        temperature === undefined ||
+        feelsLike === undefined ||
+        humidity === undefined ||
+        windSpeed === undefined ||
+        windDirectionDegrees === undefined ||
+        cloudCover === undefined ||
+        weatherCode === undefined ||
+        currentTime === undefined
+      ) {
+        throw new Error('The weather service returned incomplete current conditions.');
+      }
+
+      const dailySunrise = readString(readArrayValue(data.daily, 'sunrise', 0));
+      const dailySunset = readString(readArrayValue(data.daily, 'sunset', 0));
+      const dailyHigh = readNumber(readArrayValue(data.daily, 'temperature_2m_max', 0));
+      const dailyLow = readNumber(readArrayValue(data.daily, 'temperature_2m_min', 0));
+
+      const hourlyTimesRaw = data.hourly?.time;
+      const hourlyTimes = Array.isArray(hourlyTimesRaw)
+        ? hourlyTimesRaw.filter((value): value is string => typeof value === 'string')
+        : [];
+
+      // Current model time can be at :00, :15, :30 or :45. Match its hour,
+      // then start with the next hour rather than showing a completed/past hour.
+      const currentHourPrefix = currentTime.slice(0, 13);
+      const matchedCurrentHour = hourlyTimes.findIndex((time) => time.slice(0, 13) === currentHourPrefix);
+      const nextHourIndex = matchedCurrentHour >= 0
+        ? matchedCurrentHour + 1
+        : hourlyTimes.findIndex((time) => time > currentTime);
+
+      const upcomingHourly: HourlyWeatherPoint[] = [];
+      if (nextHourIndex >= 0) {
+        for (let index = nextHourIndex; index < Math.min(nextHourIndex + 4, hourlyTimes.length); index += 1) {
+          const time = hourlyTimes[index];
+          const temp = readNumber(readArrayValue(data.hourly, 'temperature_2m', index));
+          const code = readNumber(readArrayValue(data.hourly, 'weather_code', index));
+          if (!time || temp === undefined || code === undefined) continue;
+
+          const precipProb = readNumber(
+            readArrayValue(data.hourly, 'precipitation_probability', index)
+          );
+          const hourlyIsDay = readNumber(readArrayValue(data.hourly, 'is_day', index));
+
+          upcomingHourly.push({
+            timeLabel: index > 0 ? formatHourRange(hourlyTimes[index - 1], time) : shortHourLabel(time),
+            temp,
+            precipProb,
+            weatherCode: code,
+            isDay: hourlyIsDay === undefined
+              ? isDayAtIsoTime(time, dailySunrise, dailySunset)
+              : hourlyIsDay === 1,
+          });
+        }
+      }
+
+      // Open-Meteo's hourly precipitation probability describes the preceding hour.
+      // The first upcoming hourly timestamp therefore represents the current clock-hour window.
+      const nextHourPrecipProbability = upcomingHourly[0]?.precipProb;
+      const currentIsDay = readNumber(current.is_day);
+      const elevation = readNumber(data.elevation);
+      const currentPrecipitation = readNumber(current.precipitation);
+      const precipitationIntervalSeconds = readNumber(current.interval);
+
+      const snapshot: WeatherSnapshot = {
+        temperature,
+        feelsLike,
+        humidity,
+        windSpeed,
+        windDirection: degToCompass(windDirectionDegrees),
+        windGusts: readNumber(current.wind_gusts_10m),
+        cloudCover,
+        precipitationProb: nextHourPrecipProbability,
+        recentPrecipitationMm: currentPrecipitation,
+        precipitationIntervalMinutes: precipitationIntervalSeconds
+          ? Math.round(precipitationIntervalSeconds / 60)
+          : undefined,
+        tempHigh: dailyHigh,
+        tempLow: dailyLow,
+        sunrise: formatIsoClock(dailySunrise),
+        sunset: formatIsoClock(dailySunset),
+        condition: describeWeatherCode(weatherCode),
+        isDay: currentIsDay === undefined
+          ? isDayAtIsoTime(currentTime, dailySunrise, dailySunset)
+          : currentIsDay === 1,
+        weatherCode,
         hourly: upcomingHourly,
-        updatedAt: getGaturaClock(),
-        isLive: true,
-      }));
-    } catch {
-      setLastFetchFailed(true);
-      setWeather((prev) => ({ ...prev, isLive: false }));
+        updatedAt: formatIsoClock(currentTime),
+        altitudeMeters: elevation,
+        altitudeFeet: elevation === undefined ? undefined : elevation * 3.28084,
+      };
+
+      if (controller.signal.aborted || requestRef.current !== controller) return;
+      setWeather(snapshot);
+      setWeatherError(null);
+    } catch (error) {
+      if (controller.signal.aborted || requestRef.current !== controller) return;
+      setWeatherError(
+        error instanceof Error && error.message.includes('HTTP')
+          ? error.message
+          : 'Weather data could not be refreshed. Check the connection and try again.'
+      );
     } finally {
-      setLoadingWeather(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoadingWeather(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchGaturaWeather();
-    const weatherTimer = window.setInterval(fetchGaturaWeather, 10 * 60 * 1000);
+    void fetchGaturaWeather();
+    // The API's current conditions are model-based and refreshed on a 15-minute cycle.
+    const weatherTimer = window.setInterval(() => void fetchGaturaWeather(), 15 * 60 * 1000);
     const clockTimer = window.setInterval(() => setClock(getGaturaClock()), 30 * 1000);
 
     return () => {
       window.clearInterval(weatherTimer);
       window.clearInterval(clockTimer);
+      requestRef.current?.abort();
+      requestRef.current = null;
     };
   }, [fetchGaturaWeather]);
 
   const scene = useMemo(() => {
-    const code = weather.weatherCode ?? 2;
-    const isNight = !weather.isDay;
+    const code = weather?.weatherCode;
+    const isNight = weather ? !weather.isDay : false;
+    const isStorm = code !== undefined && code >= 95;
+    const isSnowing = code !== undefined && isSnowCode(code);
+    const isRaining = code !== undefined && (isDrizzleCode(code) || isRainCode(code));
+    const isHeavyRain = code === 65 || code === 67 || code === 82 || isStorm;
+    // Mist is shown for explicit fog codes, not inferred from humidity alone.
+    const isMisty = code === 45 || code === 48;
+    const isOvercast = code === 3;
     const hour = getGaturaHour();
+    const isGoldenHour = Boolean(weather && !isNight && !isRaining && !isStorm && !isSnowing && (hour <= 7 || hour >= 17));
+    const isSunny = Boolean(
+      weather && !isNight && !isRaining && !isStorm && !isSnowing && !isMisty && (code === 0 || code === 1)
+    );
 
-    const isStorm = code >= 95;
-    const isRaining =
-      !isStorm &&
-      ((code >= 51 && code <= 67) || (code >= 80 && code <= 82));
-    const isHeavyRain = code === 65 || code === 82 || isStorm;
-    const isMisty =
-      code === 45 ||
-      code === 48 ||
-      (weather.humidity >= 88 && (weather.cloudCover ?? 0) >= 70);
-    const isOvercast = code === 3 || (weather.cloudCover ?? 0) >= 80;
-    const isGoldenHour =
-      !isNight && !isRaining && !isStorm && (hour <= 7 || hour >= 17);
-    const isSunny =
-      !isNight && !isRaining && !isStorm && !isMisty && (code === 0 || code === 1);
-
-    let skyGradient = 'linear-gradient(165deg, #1e5f8c 0%, #3d84a8 48%, #8ab4c9 100%)';
-    let ridgeFar = '#204a59';
-    let ridgeMid = '#153835';
-    let ridgeNear = '#0b221a';
+    let skyGradient = 'linear-gradient(165deg, #334155 0%, #64748b 52%, #94a3b8 100%)';
+    let ridgeFar = '#475569';
+    let ridgeMid = '#334155';
+    let ridgeNear = '#1e293b';
 
     if (isNight) {
       skyGradient = 'linear-gradient(170deg, #0b132b 0%, #162447 52%, #243b55 100%)';
@@ -291,7 +464,7 @@ export const WeatherLocation: React.FC = () => {
       ridgeFar = '#263342';
       ridgeMid = '#1b2b2c';
       ridgeNear = '#0d1917';
-    } else if (isRaining) {
+    } else if (isRaining || isSnowing) {
       skyGradient = 'linear-gradient(170deg, #2b4157 0%, #456173 50%, #6d8594 100%)';
       ridgeFar = '#2d454f';
       ridgeMid = '#1f3936';
@@ -324,26 +497,21 @@ export const WeatherLocation: React.FC = () => {
       isRaining,
       isHeavyRain,
       isMisty,
+      isSnowing,
       isSunny,
       isGoldenHour,
       skyGradient,
       ridgeFar,
       ridgeMid,
       ridgeNear,
-      cloudOpacity: Math.min(0.82, Math.max(0.12, (weather.cloudCover ?? 35) / 100)),
+      cloudOpacity: weather
+        ? Math.min(0.82, Math.max(0.12, weather.cloudCover / 100))
+        : 0.2,
     };
   }, [weather]);
 
-  const MainIcon = scene.isStorm
-    ? CloudLightning
-    : scene.isRaining
-    ? CloudRain
-    : scene.isMisty
-    ? CloudFog
-    : scene.isSunny
-    ? Sun
-    : scene.isNight
-    ? Moon
+  const MainIcon = weather
+    ? getWeatherIcon(weather.weatherCode, weather.isDay)
     : CloudSun;
 
   return (
@@ -353,28 +521,28 @@ export const WeatherLocation: React.FC = () => {
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
           <div className="eyebrow">
             <MapPin className="w-4 h-4" />
-            <span>Campus Location &amp; Live Climate</span>
+            <span>Campus Location &amp; Local Weather</span>
           </div>
           <h2 className="section-title">
             Find Us in the Foothills of <em>Aberdare</em>
           </h2>
           <span className="section-rule" aria-hidden="true" />
           <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg font-light">
-            Located in Gatura, Murang&apos;a County — offering a cool, crisp, serene mountain atmosphere ideal for focused learning.
+            Located in Gatura, Murang&apos;a County. View the campus location, travel directions and a forecast for the surrounding area. Weather values are model estimates for these coordinates, not readings from an on-campus weather station.
           </p>
         </div>
 
         {/* Location & Map Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Left Column */}
+          {/* Left Column: Local Forecast, Elevation & Directions */}
           <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
-            {/* Atmospheric Window */}
+            {/* Local Weather Forecast */}
             <div className="relative rounded-3xl p-[6px] bg-gradient-to-b from-slate-200 via-slate-300/80 to-slate-400/70 dark:from-slate-700 dark:via-slate-800 dark:to-slate-900 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.28)] dark:shadow-[0_24px_48px_-16px_rgba(0,0,0,0.65)]">
               <div
-                className="relative rounded-[19px] overflow-hidden text-white p-5 sm:p-6 min-h-[360px] flex flex-col justify-between"
+                className="relative rounded-[19px] overflow-hidden text-white p-5 sm:p-6 min-h-[340px] flex flex-col justify-between"
                 style={{ background: scene.skyGradient }}
               >
-                {/* Stars */}
+                {/* Stars at Night */}
                 {scene.isNight && (
                   <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
                     {STARS.map((star, idx) => (
@@ -393,7 +561,7 @@ export const WeatherLocation: React.FC = () => {
                   </div>
                 )}
 
-                {/* Sun glow */}
+                {/* Celestial Body: Sun Corona or Soft Crescent Moon */}
                 {!scene.isNight && !scene.isRaining && !scene.isStorm && (
                   <div
                     className={`absolute -top-14 -right-12 w-56 h-56 rounded-full pointer-events-none ${
@@ -402,8 +570,6 @@ export const WeatherLocation: React.FC = () => {
                     aria-hidden="true"
                   />
                 )}
-
-                {/* Moon */}
                 {scene.isNight && (
                   <div
                     className="absolute top-6 right-7 w-12 h-12 rounded-full pointer-events-none shadow-[0_0_32px_rgba(224,242,254,0.65)]"
@@ -420,7 +586,7 @@ export const WeatherLocation: React.FC = () => {
                   </div>
                 )}
 
-                {/* Cloud layer */}
+                {/* Drifting Atmospheric Cloud Layer */}
                 <div
                   className="absolute inset-x-0 top-0 h-44 pointer-events-none overflow-hidden transition-opacity duration-1000"
                   style={{ opacity: scene.cloudOpacity }}
@@ -433,7 +599,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 </div>
 
-                {/* Mountain ridges */}
+                {/* Distant Aberdare Ridge Silhouettes seen through the glass */}
                 <svg
                   viewBox="0 0 600 180"
                   preserveAspectRatio="none"
@@ -457,7 +623,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 </svg>
 
-                {/* Mist */}
+                {/* Rolling Mountain Mist (when foggy/high humidity) */}
                 {scene.isMisty && (
                   <div
                     className="absolute bottom-8 inset-x-[-20%] h-24 bg-gradient-to-r from-transparent via-white/30 to-transparent blur-2xl pointer-events-none animate-weather-mist"
@@ -465,7 +631,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 )}
 
-                {/* Storm flash */}
+                {/* Subtle Thunderstorm Flash */}
                 {scene.isStorm && (
                   <div
                     className="absolute inset-0 bg-sky-100 pointer-events-none animate-weather-flash"
@@ -473,7 +639,7 @@ export const WeatherLocation: React.FC = () => {
                   />
                 )}
 
-                {/* Rain */}
+                {/* Real Raindrops & Refraction Trails on Glass Pane */}
                 {(scene.isRaining || scene.isStorm) && (
                   <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
                     {RAIN_DROPS.slice(0, scene.isHeavyRain ? RAIN_DROPS.length : 8).map((drop, i) => (
@@ -495,7 +661,7 @@ export const WeatherLocation: React.FC = () => {
                   </div>
                 )}
 
-                {/* Glass reflection */}
+                {/* Subtle Glass Pane Specular Reflection & Inner Rim */}
                 <div
                   className="absolute inset-0 pointer-events-none"
                   style={{
@@ -506,7 +672,7 @@ export const WeatherLocation: React.FC = () => {
                   aria-hidden="true"
                 />
 
-                {/* Readability scrim */}
+                {/* Top Readability Scrim */}
                 <div
                   className="absolute inset-0 pointer-events-none"
                   style={{
@@ -516,17 +682,17 @@ export const WeatherLocation: React.FC = () => {
                   aria-hidden="true"
                 />
 
-                {/* Content */}
-                <div className="relative z-10 flex flex-col justify-between gap-5 h-full">
-                  {/* Top bar */}
+                {/* Content Layer */}
+                <div className="relative z-10 flex flex-col justify-between gap-6 h-full">
+                  {/* Window Top Bar */}
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">
-                        {weather.isLive ? 'Live Campus Weather' : 'Gatura Mountain Climate'}
+                        {weather ? 'Current Model Estimate' : 'Local Weather Forecast'}
                         {clock ? ` · ${clock} EAT` : ''}
                       </p>
                       <h3 className="text-base sm:text-lg font-bold tracking-tight text-white drop-shadow-sm">
-                        {weather.locationName}
+                        Gatura, Gatanga Sub-County
                       </h3>
                     </div>
 
@@ -534,42 +700,38 @@ export const WeatherLocation: React.FC = () => {
                       type="button"
                       onClick={fetchGaturaWeather}
                       disabled={loadingWeather}
-                      aria-label="Refresh live weather"
-                      title="Refresh live weather"
-                      className="h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-colors shrink-0 disabled:opacity-60"
+                      aria-label="Refresh weather forecast"
+                      title="Refresh weather forecast"
+                      className="h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-colors shrink-0"
                     >
                       <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
                     </button>
                   </div>
 
-                  {/* Hero temperature */}
+                  {/* Hero Temperature Reading */}
                   <div className="flex items-end justify-between gap-4 py-1">
                     <div>
                       <div className="flex items-center gap-3">
                         <MainIcon className="w-10 h-10 text-amber-100 drop-shadow shrink-0" />
                         <span className="text-5xl sm:text-6xl font-bold tracking-tight tabular-nums leading-none drop-shadow-sm">
-                          {weather.temperature}°
+                          {weather ? `${Math.round(weather.temperature)}°` : '—°'}
                         </span>
                       </div>
                       <p className="mt-2 text-sm font-medium text-white/95 flex flex-wrap items-center gap-x-2">
-                        <span>{weather.condition}</span>
-                        {weather.feelsLike !== undefined && (
+                        <span>{weather?.condition ?? (loadingWeather ? 'Loading forecast…' : 'Forecast unavailable')}</span>
+                        {weather?.feelsLike !== undefined && (
                           <>
                             <span aria-hidden="true" className="text-white/55">·</span>
-                            <span className="text-white/80 tabular-nums">
-                              Feels like {weather.feelsLike}°
-                            </span>
+                            <span className="text-white/80 tabular-nums">Feels like {Math.round(weather.feelsLike)}°</span>
                           </>
                         )}
                       </p>
                     </div>
 
-                    {weather.tempHigh !== undefined && weather.tempLow !== undefined && (
+                    {(weather?.tempHigh !== undefined && weather?.tempLow !== undefined) && (
                       <div className="text-right text-xs text-white/85 tabular-nums shrink-0 pb-1">
-                        <p className="font-semibold">
-                          H: {weather.tempHigh}° &nbsp; L: {weather.tempLow}°
-                        </p>
-                        {weather.sunrise && weather.sunset && (
+                        <p className="font-semibold">H: {Math.round(weather.tempHigh)}° &nbsp; L: {Math.round(weather.tempLow)}°</p>
+                        {weather?.sunrise && weather?.sunset && (
                           <p className="mt-1 flex items-center justify-end gap-2 text-[11px] text-white/75">
                             <span className="inline-flex items-center gap-1">
                               <Sunrise className="w-3 h-3" /> {weather.sunrise}
@@ -583,87 +745,110 @@ export const WeatherLocation: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Telemetry + hourly */}
+                  {/* Bottom Frosted Telemetry Band & Next 4 Hours */}
                   <div className="space-y-3 pt-3 border-t border-white/20">
                     <div className="grid grid-cols-4 gap-2 text-center">
                       <div>
                         <Droplets className="w-3.5 h-3.5 mx-auto text-sky-200 mb-0.5" />
                         <p className="text-[10px] text-white/70">Humidity</p>
-                        <p className="text-xs font-semibold tabular-nums">{weather.humidity}%</p>
+                        <p className="text-xs font-semibold tabular-nums">{weather ? `${Math.round(weather.humidity)}%` : '—'}</p>
                       </div>
                       <div>
                         <Wind className="w-3.5 h-3.5 mx-auto text-emerald-200 mb-0.5" />
                         <p className="text-[10px] text-white/70">Wind</p>
                         <p className="text-xs font-semibold tabular-nums">
-                          {weather.windSpeed}{' '}
-                          <span className="text-[10px] font-normal">km/h</span>
-                          {weather.windDirection ? ` ${weather.windDirection}` : ''}
+                          {weather ? `${Math.round(weather.windSpeed)} km/h ${weather.windDirection}` : '—'}
+                          {weather?.windGusts !== undefined && (
+                            <span className="block text-[9px] font-normal text-white/70">Gusts {Math.round(weather.windGusts)} km/h</span>
+                          )}
                         </p>
                       </div>
                       <div>
                         <Cloud className="w-3.5 h-3.5 mx-auto text-slate-200 mb-0.5" />
                         <p className="text-[10px] text-white/70">Clouds</p>
-                        <p className="text-xs font-semibold tabular-nums">
-                          {weather.cloudCover ?? 35}%
-                        </p>
+                        <p className="text-xs font-semibold tabular-nums">{weather ? `${Math.round(weather.cloudCover)}%` : '—'}</p>
                       </div>
                       <div>
                         <Umbrella className="w-3.5 h-3.5 mx-auto text-amber-200 mb-0.5" />
-                        <p className="text-[10px] text-white/70">Rain</p>
-                        <p className="text-xs font-semibold tabular-nums">
-                          {weather.precipitationProb}%
-                        </p>
+                        <p className="text-[10px] text-white/70">Rain this hour</p>
+                        <p className="text-xs font-semibold tabular-nums">{weather?.precipitationProb !== undefined ? `${Math.round(weather.precipitationProb)}%` : '—'}</p>
                       </div>
                     </div>
 
-                    {weather.hourly && weather.hourly.length > 0 && (
+                    {weather?.hourly && weather.hourly.length > 0 && (
                       <div className="grid grid-cols-4 gap-2 pt-2.5 border-t border-white/15 text-center">
                         {weather.hourly.map((pt) => (
                           <div key={pt.timeLabel} className="flex flex-col items-center gap-0.5">
-                            <span className="text-[10px] text-white/70 tabular-nums">
-                              {pt.timeLabel}
-                            </span>
-                            {renderMiniIcon(pt.weatherCode, !scene.isNight)}
-                            <span className="text-xs font-semibold tabular-nums">{pt.temp}°</span>
+                            <span className="text-[10px] text-white/70 tabular-nums">{pt.timeLabel}</span>
+                            {renderMiniIcon(pt.weatherCode, pt.isDay)}
+                            <span className="text-xs font-semibold tabular-nums">{Math.round(pt.temp)}°</span>
+                            <span className="text-[9px] text-white/65 tabular-nums">{pt.precipProb !== undefined ? `${Math.round(pt.precipProb)}% rain` : '—'}</span>
                           </div>
                         ))}
                       </div>
                     )}
 
-                    {!weather.isLive && !loadingWeather && (
-                      <p className="text-[11px] text-white/75 text-center">
-                        {lastFetchFailed
-                          ? 'Live data temporarily unavailable · Showing typical Aberdare climate'
-                          : 'Showing typical Aberdare climate · Tap refresh to load live data'}
+                    {weather?.recentPrecipitationMm !== undefined && weather.precipitationIntervalMinutes !== undefined && (
+                      <p className="text-[10px] text-white/70 text-center">
+                        {weather.recentPrecipitationMm.toFixed(1)} mm precipitation in the previous {weather.precipitationIntervalMinutes} min
                       </p>
                     )}
+
+                    {weather && (
+                      <p className="text-[10px] text-white/70 text-center">
+                        Model time: {weather.updatedAt || 'not supplied'} EAT
+                      </p>
+                    )}
+
+                    {weatherError && (
+                      <p role="status" className="text-[11px] text-amber-100 text-center">
+                        {weather
+                          ? `Could not refresh. Showing the previous forecast (model time ${weather.updatedAt} EAT).`
+                          : weatherError}
+                      </p>
+                    )}
+
+                    {!weather && !loadingWeather && !weatherError && (
+                      <p className="text-[11px] text-white/75 text-center">
+                        No forecast data is available. Tap refresh to try again.
+                      </p>
+                    )}
+
+                    <p className="text-[10px] text-white/65 text-center">
+                      Model-based forecast, not an on-site observation ·{' '}
+                      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Weather data by Open-Meteo</a>
+                      {' '}·{' '}
+                      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">CC BY 4.0</a>
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Altitude Card */}
-            <div className={`p-5 sm:p-6 rounded-3xl ${glassPanel} flex items-center justify-between`}>
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <Mountain className="w-6 h-6" />
+            {/* Elevation is returned by the forecast endpoint; never use a guessed campus value. */}
+            {weather?.altitudeMeters !== undefined && weather.altitudeFeet !== undefined && (
+              <div className={`p-5 sm:p-6 rounded-3xl ${glassPanel} flex items-center justify-between`}>
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Mountain className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs uppercase font-extrabold tracking-wider text-emerald-700 dark:text-emerald-400">
+                      Approx. Model Elevation
+                    </h4>
+                    <p className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                      {Math.round(weather.altitudeMeters).toLocaleString()} metres
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      ({Math.round(weather.altitudeFeet).toLocaleString()} feet above sea level; model terrain estimate)
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-xs uppercase font-extrabold tracking-wider text-emerald-700 dark:text-emerald-400">
-                    Campus Altitude
-                  </h4>
-                  <p className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
-                    {weather.altitudeMeters} meters
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    ({weather.altitudeFeet} feet above sea level)
-                  </p>
-                </div>
+                <Compass className="w-8 h-8 text-emerald-600/40 dark:text-emerald-400/40 hidden sm:block" />
               </div>
-              <Compass className="w-8 h-8 text-emerald-600/40 dark:text-emerald-400/40 hidden sm:block" />
-            </div>
+            )}
 
-            {/* Directions */}
+            {/* Directions Note */}
             <div className={`p-5 rounded-2xl ${glassPanel} text-sm text-slate-600 dark:text-slate-300 space-y-3`}>
               <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold">
                 <Navigation className="w-4 h-4" />
@@ -676,12 +861,8 @@ export const WeatherLocation: React.FC = () => {
                     <Car className="w-3.5 h-3.5" />
                   </div>
                   <p className="text-slate-700 dark:text-slate-200">
-                    <strong className="font-bold text-slate-900 dark:text-white">
-                      By Personal Vehicle:{' '}
-                    </strong>
-                    From Nairobi or Thika, pass Blue Post and take the road to Gatanga. Continue
-                    straight along the tarmac through Gatanga and Kirwara all the way to Gatura.
-                    The school is located 200 m from Gatura town center.
+                    <strong className="font-bold text-slate-900 dark:text-white">By Personal Vehicle: </strong>
+                    From Nairobi or Thika, pass Blue Post and take the road to Gatanga. Continue straight along the tarmac through Gatanga and Kirwara all the way to Gatura. The school is located 200m from Gatura town center.
                   </p>
                 </div>
 
@@ -690,22 +871,17 @@ export const WeatherLocation: React.FC = () => {
                     <Bus className="w-3.5 h-3.5" />
                   </div>
                   <p className="text-slate-700 dark:text-slate-200">
-                    <strong className="font-bold text-slate-900 dark:text-white">
-                      By Public Transport (Matatu):{' '}
-                    </strong>
+                    <strong className="font-bold text-slate-900 dark:text-white">By Public Transport (Matatu): </strong>
                     From Thika, walk to Naivas Supermarket and board a{' '}
-                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                      TKN Travellers
-                    </span>{' '}
-                    Nissan matatu heading to Gatura. It follows the Blue Post – Gatanga – Kirwara
-                    route directly to Gatura town, 200 m from the school.
+                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">TKN Travellers</span>{' '}
+                    Nissan matatu heading to Gatura. It follows the Blue Post – Gatanga – Kirwara route directly to Gatura town, 200m from the school.
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column – Map */}
+          {/* Right Column: Embedded Google Map */}
           <div className="lg:col-span-7 h-[450px] lg:h-auto min-h-[420px] rounded-3xl overflow-hidden border border-slate-200 dark:border-emerald-500/30 shadow-md relative group">
             <iframe
               title="St. Teresa Gatura Girls Senior School Google Map"
@@ -715,19 +891,14 @@ export const WeatherLocation: React.FC = () => {
               referrerPolicy="no-referrer-when-downgrade"
             />
 
-            <div
-              className={`absolute top-4 left-4 p-4 rounded-2xl ${glassPanel} text-slate-900 dark:text-white max-w-xs space-y-1.5`}
-            >
+            {/* Floating Overlay Badge on Map */}
+            <div className={`absolute top-4 left-4 p-4 rounded-2xl ${glassPanel} text-slate-900 dark:text-white max-w-xs space-y-1.5`}>
               <div className="flex items-center space-x-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs uppercase">
                 <MapPin className="w-4 h-4" />
                 <span>Pinned Location</span>
               </div>
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white">
-                St. Teresa Gatura Girls Senior School
-              </h4>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Gatura Town, Gatanga, Murang&apos;a County
-              </p>
+              <h4 className="font-bold text-sm text-slate-900 dark:text-white">St. Teresa Gatura Girls Senior School</h4>
+              <p className="text-xs text-slate-600 dark:text-slate-300">Gatura Town, Gatanga, Murang&apos;a County</p>
               <div className="pt-1 border-t border-slate-200/60 dark:border-white/10">
                 <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                   Coordinates: {GATURA_LAT}, {GATURA_LON}
