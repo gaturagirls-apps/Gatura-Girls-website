@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import {
   MapPin,
   CloudSun,
+  Mountain,
   Wind,
   Droplets,
+  Compass,
   Navigation,
   ExternalLink,
   RefreshCw,
@@ -22,88 +24,67 @@ import {
   Umbrella
 } from 'lucide-react';
 
-const GATURA_SEARCH_TERM = 'Gatura, Kenya';
-const WEATHER_API_BASE_URL = 'https://api.weatherapi.com/v1';
+const GATURA_SEARCH_TERM = 'Gatura';
+const GATURA_COUNTRY_CODE = 'KE';
 
-// Vite exposes variables prefixed with VITE_ to browser code. Add this value
-// to .env.local and restart the dev server. For production, prefer a server-side
-// proxy so the API key is not visible in the browser bundle or network requests.
-const WEATHER_API_KEY = (
-  import.meta as ImportMeta & { env?: Record<string, string | undefined> }
-).env?.VITE_WEATHERAPI_KEY?.trim() ?? '';
-
-type WeatherApiLocation = {
+type GeocodedLocation = {
+  id: number;
   name: string;
-  region?: string;
-  country: string;
-  lat: number;
-  lon: number;
-  tz_id?: string;
-  localtime?: string;
-  localtime_epoch?: number;
+  latitude: number;
+  longitude: number;
+  elevation?: number;
+  timezone?: string;
+  country?: string;
+  country_code?: string;
+  admin1?: string;
+  admin2?: string;
+  admin3?: string;
+  admin4?: string;
+  feature_code?: string;
   displayName: string;
 };
 
-interface WeatherApiCondition {
-  text?: string;
-  code?: number;
+interface GeocodingResponse {
+  results?: Array<Omit<GeocodedLocation, 'displayName'>>;
 }
 
-interface WeatherApiHour {
-  time?: string;
-  time_epoch?: number;
-  temp_c?: number;
-  is_day?: number;
-  chance_of_rain?: number;
-  condition?: WeatherApiCondition;
-}
+const selectGaturaLocation = (results: GeocodingResponse['results']): GeocodedLocation => {
+  const candidates = (results ?? []).filter((item) =>
+    item.country_code?.toUpperCase() === GATURA_COUNTRY_CODE &&
+    Number.isFinite(item.latitude) &&
+    Number.isFinite(item.longitude)
+  );
 
-interface WeatherApiForecastDay {
-  date?: string;
-  day?: {
-    maxtemp_c?: number;
-    mintemp_c?: number;
-  };
-  astro?: {
-    sunrise?: string;
-    sunset?: string;
-  };
-  hour?: WeatherApiHour[];
-}
+  if (candidates.length === 0) {
+    throw new Error('Gatura could not be found in the Open-Meteo location search.');
+  }
 
-interface WeatherApiResponse {
-  location?: {
-    name?: string;
-    region?: string;
-    country?: string;
-    lat?: number;
-    lon?: number;
-    tz_id?: string;
-    localtime?: string;
-    localtime_epoch?: number;
+  // Prefer the actual Gatura populated place in Murang’a/Gatanga over similarly
+  // named administrative areas or places in other countries.
+  const rank = (item: NonNullable<GeocodingResponse['results']>[number]): number => {
+    const name = item.name.trim().toLowerCase();
+    const adminText = [item.admin1, item.admin2, item.admin3, item.admin4]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    let score = 0;
+
+    if (name === 'gatura') score += 100;
+    else if (name.startsWith('gatura')) score += 70;
+    if (adminText.includes('murang')) score += 35;
+    if (adminText.includes('gatanga')) score += 25;
+    if (item.feature_code?.startsWith('PPL')) score += 20;
+    return score;
   };
-  current?: {
-    last_updated?: string;
-    last_updated_epoch?: number;
-    temp_c?: number;
-    feelslike_c?: number;
-    humidity?: number;
-    wind_kph?: number;
-    wind_dir?: string;
-    wind_degree?: number;
-    gust_kph?: number;
-    cloud?: number;
-    is_day?: number;
-    condition?: WeatherApiCondition;
-  };
-  forecast?: {
-    forecastday?: WeatherApiForecastDay[];
-  };
-  error?: {
-    code?: number;
-    message?: string;
-  };
-}
+
+  const best = [...candidates].sort((a, b) => rank(b) - rank(a))[0];
+  const adminAreas = [best.admin2, best.admin1]
+    .filter((value): value is string => Boolean(value))
+    .filter((value, index, values) => values.findIndex((other) => other.toLowerCase() === value.toLowerCase()) === index);
+  const displayName = [best.name, ...adminAreas, best.country ?? 'Kenya'].join(', ');
+
+  return { ...best, displayName };
+};
 
 const glassPanel =
   'bg-white/75 dark:bg-slate-800/60 backdrop-blur-2xl backdrop-saturate-150 border border-slate-200 dark:border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.6),0_8px_24px_-6px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_8px_24px_-6px_rgba(0,0,0,0.45)]';
@@ -125,16 +106,26 @@ interface WeatherSnapshot {
   windGusts?: number;
   cloudCover: number;
   precipitationProb?: number;
+  recentPrecipitationMm?: number;
+  precipitationIntervalMinutes?: number;
   tempHigh?: number;
   tempLow?: number;
   sunrise?: string;
   sunset?: string;
   condition: string;
   isDay: boolean;
-  // Normalised scene code used only to select the visual weather treatment.
   weatherCode: number;
   hourly: HourlyWeatherPoint[];
   updatedAt: string;
+  altitudeMeters?: number;
+  altitudeFeet?: number;
+}
+
+interface OpenMeteoResponse {
+  current?: Record<string, unknown>;
+  hourly?: Record<string, unknown>;
+  daily?: Record<string, unknown>;
+  elevation?: unknown;
 }
 
 const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -142,6 +133,40 @@ const degToCompass = (deg: number): string => {
   const normalized = ((deg % 360) + 360) % 360;
   return COMPASS_POINTS[Math.round(normalized / 45) % 8];
 };
+
+const WEATHER_DESCRIPTIONS: Record<number, string> = {
+  0: 'Clear sky',
+  1: 'Mainly clear',
+  2: 'Partly cloudy',
+  3: 'Overcast',
+  45: 'Fog',
+  48: 'Rime fog',
+  51: 'Light drizzle',
+  53: 'Moderate drizzle',
+  55: 'Dense drizzle',
+  56: 'Light freezing drizzle',
+  57: 'Dense freezing drizzle',
+  61: 'Slight rain',
+  63: 'Moderate rain',
+  65: 'Heavy rain',
+  66: 'Light freezing rain',
+  67: 'Heavy freezing rain',
+  71: 'Slight snowfall',
+  73: 'Moderate snowfall',
+  75: 'Heavy snowfall',
+  77: 'Snow grains',
+  80: 'Slight rain showers',
+  81: 'Moderate rain showers',
+  82: 'Violent rain showers',
+  85: 'Slight snow showers',
+  86: 'Heavy snow showers',
+  95: 'Thunderstorm',
+  96: 'Thunderstorm with slight hail',
+  99: 'Thunderstorm with heavy hail',
+};
+
+const describeWeatherCode = (code: number): string =>
+  WEATHER_DESCRIPTIONS[code] ?? 'Conditions unavailable';
 
 const isSnowCode = (code: number): boolean => [71, 73, 75, 77, 85, 86].includes(code);
 const isDrizzleCode = (code: number): boolean => [51, 53, 55, 56, 57].includes(code);
@@ -174,81 +199,40 @@ const getGaturaClock = (): string => {
   }
 };
 
-const formatWeatherApiClock = (value?: string): string => {
-  if (!value) return '';
-  // WeatherAPI returns local time in YYYY-MM-DD HH:mm format for location
-  // timestamps, and astro values such as "06:12 AM" for sunrise/sunset.
-  const astroMatch = value.match(/^(\d{1,2}:\d{2})\s*(AM|PM)$/i);
-  if (astroMatch) return `${astroMatch[1]} ${astroMatch[2].toUpperCase()}`;
-
-  const timePart = value.includes(' ') ? value.slice(value.lastIndexOf(' ') + 1) : value;
-  const match = timePart.match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return value;
-  const hour = Number(match[1]);
+const formatIsoClock = (iso?: string): string => {
+  if (!iso || !iso.includes('T')) return '';
+  const hhmm = iso.split('T')[1]?.slice(0, 5);
+  if (!hhmm) return '';
+  const [hourString, minuteString] = hhmm.split(':');
+  const hour = Number(hourString);
+  if (!Number.isFinite(hour)) return '';
   const suffix = hour >= 12 ? 'PM' : 'AM';
   const hour12 = hour % 12 || 12;
-  return `${hour12}:${match[2]} ${suffix}`;
+  return `${hour12}:${minuteString} ${suffix}`;
 };
 
-const formatWeatherApiHourLabel = (value?: string): string =>
-  formatWeatherApiClock(value).replace(':00 ', ' ');
+const shortHourLabel = (iso: string): string => formatIsoClock(iso).replace(':00 ', ' ');
 
-const weatherApiCodeToSceneCode = (code: number): number => {
-  const map: Record<number, number> = {
-    1000: 0,
-    1003: 2,
-    1006: 3,
-    1009: 3,
-    1030: 45,
-    1063: 61,
-    1066: 71,
-    1069: 61,
-    1072: 51,
-    1087: 95,
-    1114: 73,
-    1117: 75,
-    1135: 45,
-    1147: 48,
-    1150: 51,
-    1153: 51,
-    1168: 56,
-    1171: 57,
-    1180: 61,
-    1183: 61,
-    1186: 63,
-    1189: 63,
-    1192: 65,
-    1195: 65,
-    1198: 66,
-    1201: 67,
-    1204: 61,
-    1207: 63,
-    1210: 71,
-    1213: 71,
-    1216: 73,
-    1219: 73,
-    1222: 75,
-    1225: 75,
-    1237: 77,
-    1240: 80,
-    1243: 81,
-    1246: 82,
-    1249: 80,
-    1252: 81,
-    1255: 85,
-    1258: 86,
-    1261: 85,
-    1264: 86,
-    1273: 95,
-    1276: 95,
-    1279: 95,
-    1282: 95,
-  };
-  return map[code] ?? -1;
+const formatHourRange = (startIso: string, endIso: string): string => {
+  const start = shortHourLabel(startIso);
+  const end = shortHourLabel(endIso);
+  const startPeriod = start.slice(-2);
+  const endPeriod = end.slice(-2);
+  return startPeriod === endPeriod
+    ? `${start.replace(/ (AM|PM)$/, '')}–${end}`
+    : `${start}–${end}`;
 };
 
-const normalisePlaceName = (value: string): string =>
-  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const isDayAtIsoTime = (iso: string, sunrise?: string, sunset?: string): boolean => {
+  const time = iso.slice(11, 16);
+  const sunriseTime = sunrise?.slice(11, 16);
+  const sunsetTime = sunset?.slice(11, 16);
+  if (time && sunriseTime && sunsetTime) {
+    return time >= sunriseTime && time < sunsetTime;
+  }
+  const hour = Number(iso.slice(11, 13));
+  return Number.isFinite(hour) ? hour >= 6 && hour < 18 : true;
+};
 
 const getWeatherIcon = (code: number, isDay: boolean) => {
   if (code >= 95) return CloudLightning;
@@ -279,6 +263,18 @@ const renderMiniIcon = (code: number, isDay = true) => {
 const readNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
+const readString = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.length > 0 ? value : undefined;
+
+const readArrayValue = (
+  source: Record<string, unknown> | undefined,
+  key: string,
+  index: number
+): unknown => {
+  const value = source?.[key];
+  return Array.isArray(value) ? value[index] : undefined;
+};
+
 const RAIN_DROPS = [
   { left: '6%', delay: '0.1s', dur: '1.9s', h: 22, w: 2 },
   { left: '13%', delay: '0.8s', dur: '2.4s', h: 32, w: 2.5 },
@@ -307,183 +303,228 @@ const STARS = [
 ];
 
 export const WeatherLocation: React.FC = () => {
-  const [location, setLocation] = useState<WeatherApiLocation | null>(null);
+  // No synthetic/default readings: values appear only after the API returns valid data.
+  const [location, setLocation] = useState<GeocodedLocation | null>(null);
+  const [loadingLocation, setLoadingLocation] = useState(true);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
   const [loadingWeather, setLoadingWeather] = useState(true);
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [clock, setClock] = useState(() => getGaturaClock());
   const requestRef = useRef<AbortController | null>(null);
+  const locationRequestRef = useRef<AbortController | null>(null);
 
-  // One WeatherAPI forecast request performs the Gatura text lookup and returns
-  // current conditions, a 3-day forecast and the matched location coordinates.
+  // Resolve the place name first. The returned coordinates are then reused by
+  // the forecast and map, rather than maintaining a manually entered pin.
+  const resolveGaturaLocation = useCallback(async () => {
+    locationRequestRef.current?.abort();
+    const controller = new AbortController();
+    locationRequestRef.current = controller;
+    setLoadingLocation(true);
+
+    try {
+      const params = new URLSearchParams({
+        name: GATURA_SEARCH_TERM,
+        count: '20',
+        language: 'en',
+        countryCode: GATURA_COUNTRY_CODE,
+      });
+      const response = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`,
+        { signal: controller.signal, cache: 'no-store' }
+      );
+      if (!response.ok) throw new Error(`Location search returned HTTP ${response.status}`);
+
+      const data = (await response.json()) as GeocodingResponse;
+      const match = selectGaturaLocation(data.results);
+      if (controller.signal.aborted || locationRequestRef.current !== controller) return;
+
+      setLocation(match);
+      setLocationError(null);
+    } catch (error) {
+      if (controller.signal.aborted || locationRequestRef.current !== controller) return;
+      setLocationError(
+        error instanceof Error && error.message.includes('HTTP')
+          ? error.message
+          : 'Gatura could not be found. Please check the connection and try again.'
+      );
+      setLoadingWeather(false);
+    } finally {
+      if (locationRequestRef.current === controller) {
+        locationRequestRef.current = null;
+        setLoadingLocation(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void resolveGaturaLocation();
+    return () => {
+      locationRequestRef.current?.abort();
+      locationRequestRef.current = null;
+    };
+  }, [resolveGaturaLocation]);
+
   const fetchGaturaWeather = useCallback(async () => {
+    if (!location) return;
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
     setLoadingWeather(true);
 
     try {
-      if (!WEATHER_API_KEY) {
-        throw new Error(
-          'WeatherAPI key is missing. Add VITE_WEATHERAPI_KEY to your .env.local file and restart the development server.'
-        );
-      }
-
       const params = new URLSearchParams({
-        key: WEATHER_API_KEY,
-        q: GATURA_SEARCH_TERM,
-        days: '3',
-        aqi: 'no',
-        alerts: 'no',
+        latitude: String(location.latitude),
+        longitude: String(location.longitude),
+        timezone: location.timezone || 'Africa/Nairobi',
+        forecast_days: '2',
+        temperature_unit: 'celsius',
+        wind_speed_unit: 'kmh',
+        precipitation_unit: 'mm',
+        current: [
+          'temperature_2m',
+          'apparent_temperature',
+          'relative_humidity_2m',
+          'weather_code',
+          'wind_speed_10m',
+          'wind_direction_10m',
+          'wind_gusts_10m',
+          'cloud_cover',
+          'is_day',
+          'precipitation',
+        ].join(','),
+        hourly: [
+          'temperature_2m',
+          'weather_code',
+          'precipitation_probability',
+          'is_day',
+        ].join(','),
+        daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset',
       });
-      const response = await fetch(
-        `${WEATHER_API_BASE_URL}/forecast.json?${params.toString()}`,
-        { signal: controller.signal, cache: 'no-store' }
-      );
 
-      const data = (await response.json()) as WeatherApiResponse;
-      if (!response.ok || data.error) {
-        const apiMessage = data.error?.message;
-        if (data.error?.code === 1006) {
-          throw new Error('WeatherAPI could not find Gatura. Try checking the place name in the search query.');
-        }
-        if (data.error?.code === 2006) {
-          throw new Error('WeatherAPI rejected the key. Check VITE_WEATHERAPI_KEY in your environment settings.');
-        }
-        if (data.error?.code === 2007 || data.error?.code === 2011) {
-          throw new Error('The WeatherAPI monthly call limit for this key has been reached. Please try again next month or review the key limit.');
-        }
-        if (data.error?.code === 2008 || data.error?.code === 2009) {
-          throw new Error('The WeatherAPI key is disabled or does not have access to this resource.');
-        }
-        if (data.error?.code === 2010) {
-          throw new Error('This WeatherAPI key is restricted from use by this website or IP address. Review its restrictions in the WeatherAPI dashboard.');
-        }
-        if (data.error?.code === 2012 || response.status === 429) {
-          throw new Error('Too many WeatherAPI requests were sent at once. Please wait a moment and try again.');
-        }
-        if (data.error?.code === 9999) {
-          throw new Error('WeatherAPI reported an internal service error. Please try again later.');
-        }
-        throw new Error(apiMessage || `Weather service returned HTTP ${response.status}.`);
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, {
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        throw new Error(`Weather service returned HTTP ${response.status}`);
       }
 
-      const providerLocation = data.location;
+      const data = (await response.json()) as OpenMeteoResponse;
       const current = data.current;
-      const forecastDays = data.forecast?.forecastday ?? [];
-      if (!providerLocation || !current || forecastDays.length === 0) {
-        throw new Error('WeatherAPI returned an incomplete forecast for Gatura.');
-      }
+      if (!current) throw new Error('The weather response did not include current conditions.');
 
-      const matchedName = providerLocation.name?.trim() ?? '';
-      const matchedCountry = providerLocation.country?.trim() ?? '';
-      const lat = readNumber(providerLocation.lat);
-      const lon = readNumber(providerLocation.lon);
-      if (
-        !matchedName ||
-        !normalisePlaceName(`${matchedName} ${providerLocation.region ?? ''}`).includes('gatura') ||
-        normalisePlaceName(matchedCountry) !== 'kenya' ||
-        lat === undefined ||
-        lon === undefined
-      ) {
-        throw new Error(
-          `WeatherAPI matched ${matchedName || 'an unknown place'}${matchedCountry ? `, ${matchedCountry}` : ''}, not Gatura, Kenya. No weather has been displayed for the wrong location.`
-        );
-      }
+      const temperature = readNumber(current.temperature_2m);
+      const feelsLike = readNumber(current.apparent_temperature);
+      const humidity = readNumber(current.relative_humidity_2m);
+      const windSpeed = readNumber(current.wind_speed_10m);
+      const windDirectionDegrees = readNumber(current.wind_direction_10m);
+      const cloudCover = readNumber(current.cloud_cover);
+      const weatherCode = readNumber(current.weather_code);
+      const currentTime = readString(current.time);
 
-      const displayName = [matchedName, providerLocation.region, matchedCountry]
-        .filter((value): value is string => Boolean(value?.trim()))
-        .filter((value, index, values) => values.findIndex((other) => other.toLowerCase() === value.toLowerCase()) === index)
-        .join(', ');
-
-      const temperature = readNumber(current.temp_c);
-      const feelsLike = readNumber(current.feelslike_c);
-      const humidity = readNumber(current.humidity);
-      const windSpeed = readNumber(current.wind_kph);
-      const cloudCover = readNumber(current.cloud);
-      const providerWeatherCode = readNumber(current.condition?.code);
-      const currentLocalEpoch = readNumber(providerLocation.localtime_epoch);
+      // Do not quietly substitute sample values when a required reading is absent.
       if (
         temperature === undefined ||
         feelsLike === undefined ||
         humidity === undefined ||
         windSpeed === undefined ||
+        windDirectionDegrees === undefined ||
         cloudCover === undefined ||
-        providerWeatherCode === undefined
+        weatherCode === undefined ||
+        currentTime === undefined
       ) {
-        throw new Error('WeatherAPI returned incomplete current weather readings.');
+        throw new Error('The weather service returned incomplete current conditions.');
       }
 
-      const todayKey = providerLocation.localtime?.slice(0, 10);
-      const todayForecast = forecastDays.find((day) => day.date === todayKey) ?? forecastDays[0];
-      const hourlyForecast = forecastDays.flatMap((day) => day.hour ?? []);
-      const currentEpoch = currentLocalEpoch ?? readNumber(current.last_updated_epoch) ?? Math.floor(Date.now() / 1000);
-      const currentHour = hourlyForecast.find((hour) => {
-        const hourEpoch = readNumber(hour.time_epoch);
-        return hourEpoch !== undefined && hourEpoch <= currentEpoch && currentEpoch < hourEpoch + 3600;
-      });
+      const dailySunrise = readString(readArrayValue(data.daily, 'sunrise', 0));
+      const dailySunset = readString(readArrayValue(data.daily, 'sunset', 0));
+      const dailyHigh = readNumber(readArrayValue(data.daily, 'temperature_2m_max', 0));
+      const dailyLow = readNumber(readArrayValue(data.daily, 'temperature_2m_min', 0));
 
-      const upcomingHourly: HourlyWeatherPoint[] = hourlyForecast
-        .filter((hour) => {
-          const hourEpoch = readNumber(hour.time_epoch);
-          return hourEpoch !== undefined && hourEpoch > currentEpoch;
-        })
-        .slice(0, 4)
-        .map((hour) => ({
-          timeLabel: formatWeatherApiHourLabel(hour.time),
-          temp: readNumber(hour.temp_c) ?? temperature,
-          precipProb: readNumber(hour.chance_of_rain),
-          weatherCode: weatherApiCodeToSceneCode(readNumber(hour.condition?.code) ?? providerWeatherCode),
-          isDay: readNumber(hour.is_day) === 1,
-        }));
+      const hourlyTimesRaw = data.hourly?.time;
+      const hourlyTimes = Array.isArray(hourlyTimesRaw)
+        ? hourlyTimesRaw.filter((value): value is string => typeof value === 'string')
+        : [];
 
-      const windDirection = current.wind_dir?.trim() || (
-        readNumber(current.wind_degree) !== undefined
-          ? degToCompass(readNumber(current.wind_degree) as number)
-          : '—'
-      );
-      const locationSnapshot: WeatherApiLocation = {
-        name: matchedName,
-        region: providerLocation.region,
-        country: matchedCountry,
-        lat,
-        lon,
-        tz_id: providerLocation.tz_id,
-        localtime: providerLocation.localtime,
-        localtime_epoch: providerLocation.localtime_epoch,
-        displayName,
-      };
+      // Current model time can be at :00, :15, :30 or :45. Match its hour,
+      // then start with the next hour rather than showing a completed/past hour.
+      const currentHourPrefix = currentTime.slice(0, 13);
+      const matchedCurrentHour = hourlyTimes.findIndex((time) => time.slice(0, 13) === currentHourPrefix);
+      const nextHourIndex = matchedCurrentHour >= 0
+        ? matchedCurrentHour + 1
+        : hourlyTimes.findIndex((time) => time > currentTime);
+
+      const upcomingHourly: HourlyWeatherPoint[] = [];
+      if (nextHourIndex >= 0) {
+        for (let index = nextHourIndex; index < Math.min(nextHourIndex + 4, hourlyTimes.length); index += 1) {
+          const time = hourlyTimes[index];
+          const temp = readNumber(readArrayValue(data.hourly, 'temperature_2m', index));
+          const code = readNumber(readArrayValue(data.hourly, 'weather_code', index));
+          if (!time || temp === undefined || code === undefined) continue;
+
+          const precipProb = readNumber(
+            readArrayValue(data.hourly, 'precipitation_probability', index)
+          );
+          const hourlyIsDay = readNumber(readArrayValue(data.hourly, 'is_day', index));
+
+          upcomingHourly.push({
+            timeLabel: index > 0 ? formatHourRange(hourlyTimes[index - 1], time) : shortHourLabel(time),
+            temp,
+            precipProb,
+            weatherCode: code,
+            isDay: hourlyIsDay === undefined
+              ? isDayAtIsoTime(time, dailySunrise, dailySunset)
+              : hourlyIsDay === 1,
+          });
+        }
+      }
+
+      // Open-Meteo's hourly precipitation probability describes the preceding hour.
+      // The first upcoming hourly timestamp therefore represents the current clock-hour window.
+      const nextHourPrecipProbability = upcomingHourly[0]?.precipProb;
+      const currentIsDay = readNumber(current.is_day);
+      const elevation = readNumber(data.elevation);
+      const currentPrecipitation = readNumber(current.precipitation);
+      const precipitationIntervalSeconds = readNumber(current.interval);
 
       const snapshot: WeatherSnapshot = {
         temperature,
         feelsLike,
         humidity,
         windSpeed,
-        windDirection,
-        windGusts: readNumber(current.gust_kph),
+        windDirection: degToCompass(windDirectionDegrees),
+        windGusts: readNumber(current.wind_gusts_10m),
         cloudCover,
-        precipitationProb: readNumber(currentHour?.chance_of_rain),
-        tempHigh: readNumber(todayForecast.day?.maxtemp_c),
-        tempLow: readNumber(todayForecast.day?.mintemp_c),
-        sunrise: todayForecast.astro?.sunrise,
-        sunset: todayForecast.astro?.sunset,
-        condition: current.condition?.text?.trim() || 'Conditions unavailable',
-        isDay: readNumber(current.is_day) === 1,
-        weatherCode: weatherApiCodeToSceneCode(providerWeatherCode),
+        precipitationProb: nextHourPrecipProbability,
+        recentPrecipitationMm: currentPrecipitation,
+        precipitationIntervalMinutes: precipitationIntervalSeconds
+          ? Math.round(precipitationIntervalSeconds / 60)
+          : undefined,
+        tempHigh: dailyHigh,
+        tempLow: dailyLow,
+        sunrise: formatIsoClock(dailySunrise),
+        sunset: formatIsoClock(dailySunset),
+        condition: describeWeatherCode(weatherCode),
+        isDay: currentIsDay === undefined
+          ? isDayAtIsoTime(currentTime, dailySunrise, dailySunset)
+          : currentIsDay === 1,
+        weatherCode,
         hourly: upcomingHourly,
-        updatedAt: formatWeatherApiClock(current.last_updated) || formatWeatherApiClock(providerLocation.localtime),
+        updatedAt: formatIsoClock(currentTime),
+        altitudeMeters: elevation,
+        altitudeFeet: elevation === undefined ? undefined : elevation * 3.28084,
       };
 
       if (controller.signal.aborted || requestRef.current !== controller) return;
-      setLocation(locationSnapshot);
       setWeather(snapshot);
       setWeatherError(null);
     } catch (error) {
       if (controller.signal.aborted || requestRef.current !== controller) return;
       setWeatherError(
-        error instanceof Error
+        error instanceof Error && error.message.includes('HTTP')
           ? error.message
-          : 'Weather data could not be loaded. Check the connection and try again.'
+          : 'Weather data could not be refreshed. Check the connection and try again.'
       );
     } finally {
       if (requestRef.current === controller) {
@@ -491,20 +532,25 @@ export const WeatherLocation: React.FC = () => {
         setLoadingWeather(false);
       }
     }
-  }, []);
+  }, [location]);
 
   useEffect(() => {
+    if (!location) return;
+
     void fetchGaturaWeather();
-    // Refresh every 30 minutes to keep the number of free-tier calls modest.
-    const weatherTimer = window.setInterval(() => void fetchGaturaWeather(), 30 * 60 * 1000);
-    const clockTimer = window.setInterval(() => setClock(getGaturaClock()), 30 * 1000);
+    // Refresh the forecast for the resolved Gatura location every 15 minutes.
+    const weatherTimer = window.setInterval(() => void fetchGaturaWeather(), 15 * 60 * 1000);
     return () => {
       window.clearInterval(weatherTimer);
-      window.clearInterval(clockTimer);
       requestRef.current?.abort();
       requestRef.current = null;
     };
-  }, [fetchGaturaWeather]);
+  }, [fetchGaturaWeather, location]);
+
+  useEffect(() => {
+    const clockTimer = window.setInterval(() => setClock(getGaturaClock()), 30 * 1000);
+    return () => window.clearInterval(clockTimer);
+  }, []);
 
   const scene = useMemo(() => {
     const code = weather?.weatherCode;
@@ -519,7 +565,7 @@ export const WeatherLocation: React.FC = () => {
     const hour = getGaturaHour();
     const isGoldenHour = Boolean(weather && !isNight && !isRaining && !isStorm && !isSnowing && (hour <= 7 || hour >= 17));
     const isSunny = Boolean(
-      weather && !isNight && !isRaining && !isStorm && !isSnowing && !isMisty && (code === 0 || code === 1 || code === 2)
+      weather && !isNight && !isRaining && !isStorm && !isSnowing && !isMisty && (code === 0 || code === 1)
     );
 
     let skyGradient = 'linear-gradient(165deg, #334155 0%, #64748b 52%, #94a3b8 100%)';
@@ -601,13 +647,13 @@ export const WeatherLocation: React.FC = () => {
           </h2>
           <span className="section-rule" aria-hidden="true" />
           <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg font-light">
-            Located in Gatura, Murang&apos;a County. View the campus location, travel directions and current conditions and forecasts for the surrounding area. Weather readings represent the Gatura locality matched by WeatherAPI, not measurements from an on-campus weather station.
+            Located in Gatura, Murang&apos;a County. View the campus location, travel directions and a forecast for the surrounding area. Weather values are model estimates for the Gatura location returned by the place-name search, not readings from an on-campus weather station.
           </p>
         </div>
 
         {/* Location & Map Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Left Column: Local Forecast & Directions */}
+          {/* Left Column: Local Forecast, Elevation & Directions */}
           <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
             {/* Local Weather Forecast */}
             <div className="relative rounded-3xl p-[6px] bg-gradient-to-b from-slate-200 via-slate-300/80 to-slate-400/70 dark:from-slate-700 dark:via-slate-800 dark:to-slate-900 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.28)] dark:shadow-[0_24px_48px_-16px_rgba(0,0,0,0.65)]">
@@ -761,7 +807,7 @@ export const WeatherLocation: React.FC = () => {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">
-                        {weather ? 'Current Weather' : loadingWeather ? 'Loading Gatura weather' : 'Weather unavailable'}
+                        {weather ? 'Current Model Estimate' : loadingLocation ? 'Searching for Gatura' : 'Local Weather Forecast'}
                         {clock ? ` · ${clock} EAT` : ''}
                       </p>
                       <h3 className="text-base sm:text-lg font-bold tracking-tight text-white drop-shadow-sm">
@@ -771,10 +817,13 @@ export const WeatherLocation: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => void fetchGaturaWeather()}
-                      disabled={loadingWeather}
-                      aria-label="Refresh Gatura weather"
-                      title="Refresh Gatura weather"
+                      onClick={() => {
+                        if (location) void fetchGaturaWeather();
+                        else void resolveGaturaLocation();
+                      }}
+                      disabled={loadingWeather || loadingLocation}
+                      aria-label={location ? 'Refresh weather forecast' : 'Search for Gatura again'}
+                      title={location ? 'Refresh weather forecast' : 'Search for Gatura again'}
                       className="h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-colors shrink-0"
                     >
                       <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
@@ -791,7 +840,7 @@ export const WeatherLocation: React.FC = () => {
                         </span>
                       </div>
                       <p className="mt-2 text-sm font-medium text-white/95 flex flex-wrap items-center gap-x-2">
-                        <span>{weather?.condition ?? (loadingWeather ? 'Loading forecast…' : 'Forecast unavailable')}</span>
+                        <span>{weather?.condition ?? (loadingLocation ? 'Finding Gatura…' : locationError ? 'Location unavailable' : loadingWeather ? 'Loading forecast…' : 'Forecast unavailable')}</span>
                         {weather?.feelsLike !== undefined && (
                           <>
                             <span aria-hidden="true" className="text-white/55">·</span>
@@ -861,16 +910,28 @@ export const WeatherLocation: React.FC = () => {
                       </div>
                     )}
 
+                    {weather?.recentPrecipitationMm !== undefined && weather.precipitationIntervalMinutes !== undefined && (
+                      <p className="text-[10px] text-white/70 text-center">
+                        {weather.recentPrecipitationMm.toFixed(1)} mm precipitation in the previous {weather.precipitationIntervalMinutes} min
+                      </p>
+                    )}
+
                     {weather && (
                       <p className="text-[10px] text-white/70 text-center">
-                        WeatherAPI updated: {weather.updatedAt || 'time not supplied'} EAT
+                        Model time: {weather.updatedAt || 'not supplied'} EAT
+                      </p>
+                    )}
+
+                    {locationError && !location && (
+                      <p role="status" className="text-[11px] text-amber-100 text-center">
+                        {locationError}
                       </p>
                     )}
 
                     {weatherError && (
                       <p role="status" className="text-[11px] text-amber-100 text-center">
                         {weather
-                          ? `Could not refresh. Showing the previous successful update (${weather.updatedAt} EAT).`
+                          ? `Could not refresh. Showing the previous forecast (model time ${weather.updatedAt} EAT).`
                           : weatherError}
                       </p>
                     )}
@@ -882,13 +943,39 @@ export const WeatherLocation: React.FC = () => {
                     )}
 
                     <p className="text-[10px] text-white/65 text-center">
-                      Conditions and forecasts for the Gatura area ·{' '}
-                      <a href="https://www.weatherapi.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Weather data by WeatherAPI.com</a>
+                      Model-based forecast, not an on-site observation ·{' '}
+                      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Weather data by Open-Meteo</a>
+                      {' '}·{' '}
+                      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">CC BY 4.0</a>
+                      {' '}· Place names: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">GeoNames</a>
                     </p>
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* Elevation is returned by the forecast endpoint; never use a guessed campus value. */}
+            {weather?.altitudeMeters !== undefined && weather.altitudeFeet !== undefined && (
+              <div className={`p-5 sm:p-6 rounded-3xl ${glassPanel} flex items-center justify-between`}>
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Mountain className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs uppercase font-extrabold tracking-wider text-emerald-700 dark:text-emerald-400">
+                      Approx. Model Elevation
+                    </h4>
+                    <p className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                      {Math.round(weather.altitudeMeters).toLocaleString()} metres
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      ({Math.round(weather.altitudeFeet).toLocaleString()} feet above sea level; model terrain estimate)
+                    </p>
+                  </div>
+                </div>
+                <Compass className="w-8 h-8 text-emerald-600/40 dark:text-emerald-400/40 hidden sm:block" />
+              </div>
+            )}
 
             {/* Directions Note */}
             <div className={`p-5 rounded-2xl ${glassPanel} text-sm text-slate-600 dark:text-slate-300 space-y-3`}>
@@ -927,7 +1014,7 @@ export const WeatherLocation: React.FC = () => {
           <div className="lg:col-span-7 h-[450px] lg:h-auto min-h-[420px] rounded-3xl overflow-hidden border border-slate-200 dark:border-emerald-500/30 shadow-md relative group">
             <iframe
               title="St. Teresa Gatura Girls Senior School Google Map"
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(location ? `${location.lat},${location.lon}` : 'Gatura, Gatanga, Murang’a County, Kenya')}&hl=en&z=16&output=embed`}
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(location ? `${location.latitude},${location.longitude}` : 'Gatura, Gatanga, Murang’a County, Kenya')}&hl=en&z=16&output=embed`}
               className="w-full h-full border-0 filter grayscale-[20%] contrast-[110%] group-hover:grayscale-0 transition-all duration-500"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
@@ -944,14 +1031,14 @@ export const WeatherLocation: React.FC = () => {
               <div className="pt-1 border-t border-slate-200/60 dark:border-white/10">
                 <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                   {location
-                    ? `Search result: ${location.lat.toFixed(5)}, ${location.lon.toFixed(5)}`
-                    : loadingWeather ? 'Searching for Gatura…' : 'Place coordinates unavailable'}
+                    ? `Search result: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
+                    : loadingLocation ? 'Searching for Gatura…' : 'Place coordinates unavailable'}
                 </p>
               </div>
             </div>
 
             <a
-              href={`https://www.google.com/maps?q=${encodeURIComponent(location ? `${location.lat},${location.lon}` : 'Gatura, Gatanga, Murang’a County, Kenya')}`}
+              href={`https://www.google.com/maps?q=${encodeURIComponent(location ? `${location.latitude},${location.longitude}` : 'Gatura, Gatanga, Murang’a County, Kenya')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="absolute bottom-4 right-4 px-4 py-2.5 rounded-xl bg-emerald-700/90 backdrop-blur-md hover:bg-emerald-800 text-white font-bold text-xs shadow-xl flex items-center space-x-2 transition-transform hover:scale-105"
