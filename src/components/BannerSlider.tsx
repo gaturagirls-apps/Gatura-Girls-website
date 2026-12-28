@@ -40,7 +40,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ banners }) => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="rounded-3xl overflow-hidden bg-white dark:bg-slate-900 border border-[#E5DFD2] dark:border-slate-700 shadow-xl shadow-forest-900/10">
+      <div className="rounded-3xl overflow-hidden bg-white dark:bg-slate-900 border border-[#E5DFD2] dark:border-white/10 shadow-xl shadow-forest-900/10 dark:shadow-black/60">
         <div className="grid grid-cols-1 md:grid-cols-12">
 
           {/* Text Panel — solid background, always legible regardless of image */}
@@ -76,14 +76,14 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ banners }) => {
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setCurrentIndex((prev) => (prev - 1 + activeBanners.length) % activeBanners.length)}
-                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-slate-600 text-[#4a4338] dark:text-[#d3ccbc] hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-white/15 text-[#4a4338] dark:text-[#d8dfd8] hover:border-emerald-500 dark:hover:border-gold-400 hover:text-emerald-700 dark:hover:text-gold-300 transition-colors"
                       aria-label="Previous announcement"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => setCurrentIndex((prev) => (prev + 1) % activeBanners.length)}
-                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-slate-600 text-[#4a4338] dark:text-[#d3ccbc] hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                      className="p-1.5 rounded-full border border-[#D8D0C2] dark:border-white/15 text-[#4a4338] dark:text-[#d8dfd8] hover:border-emerald-500 dark:hover:border-gold-400 hover:text-emerald-700 dark:hover:text-gold-300 transition-colors"
                       aria-label="Next announcement"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />

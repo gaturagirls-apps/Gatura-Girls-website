@@ -41,18 +41,18 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     )}`;
 
     return (
-      <div className="min-h-screen bg-[#faf7f2] text-[#14120f] flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-3xl bg-white border border-[#e5dfd2] p-8 shadow-xl text-center space-y-5">
+      <div className="min-h-screen bg-[#faf7f2] dark:bg-[#09130f] text-[#14120f] dark:text-[#f3f0e9] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#11221a] border border-[#e5dfd2] dark:border-white/10 p-8 shadow-xl dark:shadow-black/60 text-center space-y-5">
           <img
             src="/logo.png"
             alt="St. Teresa Gatura Girls Senior School"
             className="h-16 w-auto mx-auto"
           />
           <div className="space-y-2">
-            <h1 className="font-display text-2xl font-semibold text-[#113b29]">
+            <h1 className="font-display text-2xl font-semibold text-[#113b29] dark:text-[#f6f2ea]">
               St. Teresa Gatura Girls
             </h1>
-            <p className="text-sm text-[#4a4338] leading-relaxed">
+            <p className="text-sm text-[#4a4338] dark:text-[#d8dfd8] leading-relaxed">
               The page ran into a temporary loading issue. Please refresh below—or contact the school office directly.
             </p>
           </div>
@@ -66,7 +66,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <span>Reload Website</span>
           </button>
 
-          <div className="pt-3 border-t border-[#e5dfd2] grid grid-cols-1 gap-2 text-xs font-semibold">
+          <div className="pt-3 border-t border-[#e5dfd2] dark:border-white/10 grid grid-cols-1 gap-2 text-xs font-semibold">
             <a
               href={whatsappHref}
               target="_blank"
@@ -76,7 +76,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               <MessageCircle className="w-4 h-4" />
               <span>WhatsApp School Office</span>
             </a>
-            <div className="flex items-center justify-center gap-4 pt-1 text-[#216b4b]">
+            <div className="flex items-center justify-center gap-4 pt-1 text-[#216b4b] dark:text-[#ecce7c]">
               <a href={`tel:${SCHOOL_PHONE_DISPLAY.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 hover:underline">
                 <Phone className="w-3.5 h-3.5" />
                 <span>{SCHOOL_PHONE_DISPLAY}</span>

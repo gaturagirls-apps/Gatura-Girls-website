@@ -108,7 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
         scrolled || mobileMenuOpen
-          ? 'bg-[#faf7f2]/85 dark:bg-slate-950/85 backdrop-blur-xl shadow-[0_8px_30px_-18px_rgba(18,51,37,0.45)] py-3'
+          ? 'bg-[#faf7f2]/88 dark:bg-[#09130f]/88 border-b border-transparent dark:border-white/[0.08] backdrop-blur-xl shadow-[0_8px_30px_-18px_rgba(18,51,37,0.45)] dark:shadow-[0_12px_32px_-16px_rgba(0,0,0,0.8)] py-3'
           : 'bg-transparent py-5'
       }`}
     >
@@ -225,7 +225,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile drawer */}
       {mobileMenuOpen && (
         <div id="mobile-nav-drawer" className="lg:hidden px-4 pb-6 pt-4">
-          <div className="rounded-3xl p-5 border border-[#e5dfd2] dark:border-slate-700 bg-white/90 dark:bg-forest-900/90 backdrop-blur-2xl shadow-xl text-[#14120f] dark:text-[#f3f0e9] space-y-4 animate-[hero-rise_500ms_ease-out_both]">
+          <div className="rounded-3xl p-5 border border-[#e5dfd2] dark:border-white/10 bg-white/95 dark:bg-[#11221a]/95 backdrop-blur-2xl shadow-xl dark:shadow-black/60 text-[#14120f] dark:text-[#f3f0e9] space-y-4 animate-[hero-rise_500ms_ease-out_both]">
             <nav aria-label="Mobile primary" className="grid grid-cols-1 gap-1">
               {NAV_LINKS.map((link) => {
                 const isActive = activeSection === link.id;

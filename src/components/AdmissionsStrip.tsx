@@ -20,7 +20,7 @@ export const AdmissionsStrip: React.FC = () => {
     <section
       id="admissions"
       aria-label="Admissions"
-      className="relative isolate overflow-hidden border-y border-gold-500/30 bg-gradient-to-r from-forest-800 via-forest-700 to-forest-800 text-white"
+      className="relative isolate overflow-hidden border-y border-gold-500/30 dark:border-gold-500/20 bg-gradient-to-r from-forest-800 via-forest-700 to-forest-800 dark:from-[#0f2c20] dark:via-[#143a2a] dark:to-[#0f2c20] text-white"
     >
       <div aria-hidden="true" className="gingham pointer-events-none absolute inset-0 -z-10 opacity-70" />
       <div

@@ -113,7 +113,7 @@ export const JourneyLoader: React.FC = () => {
       }`}
       style={{
         background:
-          'radial-gradient(ellipse 75% 55% at 50% 42%, rgba(68, 176, 124, 0.32), transparent 70%), linear-gradient(180deg, #164933 0%, #0d2c1e 100%)',
+          'radial-gradient(ellipse 75% 55% at 50% 42%, rgba(46, 138, 97, 0.32), transparent 70%), linear-gradient(180deg, #133d2b 0%, #09130f 100%)',
       }}
       aria-busy={phase === 'active'}
       role="status"

@@ -173,7 +173,7 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
           </div>
         ) : (
           <div className="text-center py-20 bg-white dark:bg-slate-800/50 rounded-3xl border border-slate-200 dark:border-slate-700 border-dashed">
-            <ImageIcon className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-4" />
+            <ImageIcon className="w-12 h-12 text-slate-300 dark:text-slate-400 mx-auto mb-4" />
             <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">
               {loadingMore ? 'Loading photos...' : 'No photos found'}
             </h3>

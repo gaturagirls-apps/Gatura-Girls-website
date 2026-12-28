@@ -104,16 +104,16 @@ export const QuickStats: React.FC = () => {
             return (
               <div
                 key={stat.label}
-                className="stat-card card-lift relative overflow-hidden rounded-2xl border border-[#e5dfd2] bg-white p-6 shadow-xl shadow-forest-900/10 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/30"
+                className="stat-card card-lift relative overflow-hidden rounded-2xl border border-[#e5dfd2] bg-white p-6 shadow-xl shadow-forest-900/10 dark:border-white/10 dark:bg-slate-900 dark:shadow-black/55"
               >
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-forest-600 to-forest-800 text-gold-300 shadow-lg shadow-forest-800/30 ring-2 ring-gold-300/50">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-forest-600 to-forest-800 text-gold-300 shadow-lg shadow-forest-800/30 ring-2 ring-gold-300/50 dark:from-[#1b5038] dark:to-[#0f3021] dark:ring-gold-400/35">
                   <Icon className="w-5 h-5" />
                 </div>
-                <p className="font-display text-4xl font-semibold tracking-tight text-forest-800 tabular-nums dark:text-[#f6f2ea]">
+                <p className="font-display text-4xl font-semibold tracking-tight text-forest-800 tabular-nums dark:text-gold-300">
                   <CountUp value={stat.value} start={visible} />
                 </p>
                 <p className="mt-2 text-sm font-semibold text-[#14120f] dark:text-[#f3f0e9]">{stat.label}</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#4a4338] dark:text-[#d3ccbc]">
+                <p className="mt-1 text-xs leading-relaxed text-[#4a4338] dark:text-[#d8dfd8]">
                   {stat.description}
                 </p>
               </div>

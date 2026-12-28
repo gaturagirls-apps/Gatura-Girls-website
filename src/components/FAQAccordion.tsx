@@ -455,7 +455,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs, onInquireCombi
                       <div key={combo.code} className="p-4 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-300 border border-slate-300 dark:border-slate-600 shrink-0">
+                            <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-300 border border-slate-300 dark:border-slate-700 shrink-0">
                               {combo.code}
                             </span>
                             <span
@@ -476,7 +476,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs, onInquireCombi
 
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                           <span className="font-mono text-slate-600 dark:text-slate-300">{combo.track}</span>
-                          <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                          <span className="text-slate-400 dark:text-slate-400" aria-hidden="true">·</span>
                           <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200">
                             <Calculator className="w-3 h-3 shrink-0" />
                             {maths}
@@ -558,7 +558,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs, onInquireCombi
                             {/* Subjects Column */}
                             <td className="py-3.5 px-4 text-slate-900 dark:text-slate-100 font-medium">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                                   <Calculator className="w-3 h-3" />
                                   {maths}
                                 </span>
@@ -580,7 +580,7 @@ export const FAQAccordion: React.FC<FAQAccordionProps> = ({ faqs, onInquireCombi
 
                             {/* Code Column */}
                             <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                              <span className="inline-block px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-300 border border-slate-300 dark:border-slate-600">
+                              <span className="inline-block px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-300 border border-slate-300 dark:border-slate-700">
                                 {combo.code}
                               </span>
                             </td>

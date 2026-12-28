@@ -26,7 +26,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
   };
 
   return (
-    <footer className="relative isolate overflow-hidden bg-forest-900 text-white pt-20 pb-10">
+    <footer className="relative isolate overflow-hidden bg-forest-900 dark:bg-[#060e0b] text-white pt-20 pb-10">
       <div aria-hidden="true" className="gingham pointer-events-none absolute inset-0 -z-10 opacity-60 [transform:scaleY(-1)]" />
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
 
