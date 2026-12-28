@@ -489,8 +489,36 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                   </div>
 
                   {error && (
-                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold">
-                      {error}
+                    <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold space-y-2.5">
+                      <p>{error}</p>
+                      {formData.message.trim() && (
+                        <div className="flex flex-wrap gap-2">
+                          <a
+                            href={buildParentWhatsAppUrl({
+                              referenceCode: 'WEB-DIRECT',
+                              name: formData.name.trim() || 'Parent',
+                              phone: formData.phone.trim(),
+                              subject: formData.subject,
+                              studentName: formData.studentName.trim(),
+                              studentGrade: formData.studentGrade.trim(),
+                              message: formData.message.trim(),
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] hover:bg-[#1fb858] text-slate-950 font-bold px-3 py-1.5 text-[11px]"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>Send via WhatsApp instead</span>
+                          </a>
+                          <a
+                            href={`tel:+${SCHOOL_PHONE_RAW}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-red-300 dark:border-red-500/40 text-red-800 dark:text-red-200 font-bold px-3 py-1.5 text-[11px]"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>Call {SCHOOL_PHONE_DISPLAY}</span>
+                          </a>
+                        </div>
+                      )}
                     </div>
                   )}
 
