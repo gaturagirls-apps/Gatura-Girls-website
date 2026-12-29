@@ -3,6 +3,8 @@
  * License: Apache-2.0
  */
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { MessageCircle, X } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
@@ -348,6 +350,16 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* Privacy-friendly visitor analytics & Core Web Vitals (zero Firestore quota) */}
+      {import.meta.env.PROD &&
+        typeof window !== 'undefined' &&
+        !window.location.hostname.endsWith('.run.app') && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
     </div>
   );
 }

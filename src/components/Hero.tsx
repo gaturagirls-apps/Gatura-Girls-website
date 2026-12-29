@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Award,
   BookOpen,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Pause,
@@ -20,9 +19,9 @@ interface HeroProps {
 }
 
 const CREDENTIALS = [
-  'STEM & Social Sciences Pathways',
+  'STEM & Social Sciences',
   '100% Transition Rate',
-  'Christian Character & Discipline'
+  'Christian Character'
 ];
 
 const SLIDE_MS = 6000;
@@ -66,76 +65,83 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
   return (
     <section
       id="hero"
-      className="skirt-bg relative isolate lg:min-h-[100svh] pt-28 sm:pt-36 lg:pt-40 pb-14 sm:pb-24 lg:pb-32 flex items-center overflow-hidden text-white"
+      className="skirt-bg relative isolate lg:min-h-[100svh] pt-28 sm:pt-36 lg:pt-40 pb-14 sm:pb-24 lg:pb-28 flex items-center overflow-hidden text-[#0b3828]"
     >
+      {/* Full, bright, static wavy skirt cloth */}
       <WavySkirtBg phase={0.85} />
 
+      {/* Feathered same-color ivory light veil only behind the text — NO box, NO edges, NO dark wash */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_115%_58%_at_50%_24%,rgba(241,240,232,0.92)_0%,rgba(241,240,232,0.80)_52%,rgba(241,240,232,0)_88%)] lg:bg-[radial-gradient(ellipse_62%_95%_at_26%_50%,rgba(241,240,232,0.93)_0%,rgba(241,240,232,0.78)_48%,rgba(241,240,232,0)_82%)]"
+      />
+
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-10 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
 
-          {/* Left: message panel (compact on mobile, stately on desktop) */}
-          <div className="lg:col-span-7 bg-[#0f4a35] rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 shadow-2xl space-y-4 sm:space-y-6 lg:space-y-7 text-left">
+          {/* Left: open typography sitting directly on the cloth with ZERO container box */}
+          <div className="lg:col-span-7 space-y-5 sm:space-y-6 text-left">
 
-            <div className="hero-rise hero-rise-1 inline-flex items-center gap-2.5 sm:gap-3 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] sm:tracking-[0.24em] text-gold-300">
-              <span className="h-px w-5 sm:w-8 bg-gold-400 shrink-0" />
+            <div className="hero-rise hero-rise-1 inline-flex items-center gap-2.5 sm:gap-3 text-[10.5px] sm:text-[11px] font-bold uppercase tracking-[0.18em] sm:tracking-[0.22em] text-[#0f4a35]">
+              <span className="h-[2px] w-6 sm:w-8 bg-[#8a6410] shrink-0" />
               <span>Catholic Diocese of Murang'a · Est. 1976</span>
             </div>
 
-            <h1 className="hero-rise hero-rise-2 font-display text-[1.75rem] sm:text-5xl lg:text-[4rem] font-semibold leading-[1.12] sm:leading-[1.05] tracking-[-0.02em] text-balance">
+            <h1 className="hero-rise hero-rise-2 font-display text-[2.05rem] sm:text-5xl lg:text-[4.35rem] font-semibold leading-[1.08] sm:leading-[1.04] tracking-[-0.02em] text-[#0b3828] text-balance">
               Empowering young women for{' '}
-              <em className="gold-shimmer gold-shimmer-dark font-medium italic">global</em> leadership.
+              <em className="gold-shimmer font-medium italic">global</em> leadership.
             </h1>
 
-            <p className="hero-rise hero-rise-3 text-[14px] sm:text-base lg:text-lg text-white/90 font-light max-w-xl leading-relaxed">
-              A Senior Secondary School offering the approved{' '}
-              <strong className="text-white font-semibold">Competency-Based Curriculum (CBC)</strong>{' '}
-              Senior Secondary Pathways, Grade 10–12, with state-of-the-art STEM, Humanities, and
-              Creative Arts facilities.
+            <p className="hero-rise hero-rise-3 text-[15px] sm:text-base lg:text-lg text-[#1b3a2d] font-normal max-w-xl leading-relaxed">
+              Senior Secondary School offering the approved{' '}
+              <strong className="text-[#0b3828] font-semibold">CBC Pathways (Grade 10–12)</strong>{' '}
+              with modern STEM, Humanities, and Creative Arts facilities.
             </p>
 
-            <ul className="hero-rise hero-rise-4 grid grid-cols-1 sm:flex sm:flex-wrap gap-x-6 gap-y-2 sm:gap-y-2.5">
-              {CREDENTIALS.map((label) => (
-                <li key={label} className="flex items-center gap-2 text-[13px] sm:text-sm font-medium text-white/90">
-                  <CheckCircle2 className="w-4 h-4 text-gold-400 shrink-0" />
+            {/* Clean horizontal credential strip */}
+            <ul className="hero-rise hero-rise-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] sm:text-[13px] font-semibold text-[#0f4a35]">
+              {CREDENTIALS.map((label, idx) => (
+                <li key={label} className="inline-flex items-center gap-3">
+                  {idx > 0 && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[#8a6410]" />}
                   <span>{label}</span>
                 </li>
               ))}
             </ul>
 
-            <div className="hero-rise hero-rise-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3.5 pt-1 sm:pt-2">
+            <div className="hero-rise hero-rise-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <button
                 onClick={onExplorePrograms}
-                className="group inline-flex items-center justify-center gap-2.5 px-5 py-3 sm:px-7 sm:py-3.5 rounded-full bg-gold-500 hover:bg-gold-400 text-forest-950 font-semibold text-sm sm:text-[15px] shadow-xl shadow-gold-500/20 transition-colors duration-300"
+                className="group inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-[#0f4a35] hover:bg-[#166246] text-white font-semibold text-sm sm:text-[15px] shadow-lg shadow-[#0f4a35]/20 transition-colors duration-300"
               >
-                <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-gold-300 shrink-0" />
                 <span>Explore CBC Pathways</span>
-                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 text-gold-300 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
 
               <a
                 href="#contact"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 sm:px-7 sm:py-3.5 rounded-full border border-white/25 hover:border-gold-400 hover:bg-white/5 text-white font-medium text-sm sm:text-[15px] transition-colors duration-300"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#faf7f2]/85 hover:bg-white ring-1 ring-[#0f4a35]/30 text-[#0f4a35] font-semibold text-sm sm:text-[15px] transition-colors duration-300"
               >
-                <span>Contact School Administration</span>
+                <span>Contact Administration</span>
               </a>
             </div>
           </div>
 
-          {/* Right: framed editorial photo showcase */}
+          {/* Right: framed photo showcase resting cleanly on the bright cloth */}
           <div className="hero-arch-in lg:col-span-5 relative">
             <div className="relative mx-auto w-full max-w-md lg:max-w-lg">
 
-              {/* Subtle stacked print mat behind the showcase card */}
+              {/* Subtle offset backing card */}
               <div
                 aria-hidden="true"
-                className="hidden sm:block absolute inset-0 translate-x-3 translate-y-3 rotate-2 rounded-3xl bg-[#f1f0e8]/90 shadow-lg ring-1 ring-forest-950/15"
+                className="hidden sm:block absolute inset-0 translate-x-3 translate-y-3 rotate-2 rounded-3xl bg-[#0f4a35]/20 shadow-md"
               />
 
               {/* Main showcase card */}
-              <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#0f4a35] shadow-2xl ring-1 ring-gold-400/35">
+              <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#faf7f2] shadow-[0_24px_60px_-20px_rgba(15,74,53,0.38)] ring-1 ring-[#0f4a35]/15">
 
                 {/* Clean, unobstructed photograph area */}
-                <div className="relative aspect-[4/3] lg:aspect-[5/4] w-full overflow-hidden bg-forest-950">
+                <div className="relative aspect-[4/3] lg:aspect-[5/4] w-full overflow-hidden bg-[#163d2d]">
                   {activeSlides.length > 0 ? (
                     <>
                       {activeSlides.map((s, i) => (
@@ -145,6 +151,8 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
                           alt={i === currentSlide ? s.title || 'St. Teresa Gatura Girls' : ''}
                           aria-hidden={i !== currentSlide}
                           loading={i === 0 ? 'eager' : 'lazy'}
+                          fetchPriority={i === 0 ? 'high' : 'low'}
+                          decoding={i === 0 ? 'sync' : 'async'}
                           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
                             i === currentSlide ? 'opacity-100' : 'opacity-0'
                           }`}
@@ -153,19 +161,19 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
 
                       {/* Top corner tag & slide counter */}
                       <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-                        <span className="rounded-full bg-gold-500 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-forest-950 shadow-md">
+                        <span className="rounded-full bg-[#0f4a35]/90 backdrop-blur-sm px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold-300 shadow-md">
                           {slide?.tag || 'Senior School'}
                         </span>
                         {activeSlides.length > 1 && (
-                          <span className="rounded-full bg-[#0f4a35]/85 backdrop-blur-sm px-2.5 py-1 text-[11px] font-semibold tracking-wider text-gold-300 tabular-nums ring-1 ring-white/15">
+                          <span className="rounded-full bg-[#faf7f2]/92 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#0f4a35] tabular-nums shadow-sm">
                             {slideNumber} / {totalSlides}
                           </span>
                         )}
                       </div>
                     </>
                   ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center space-y-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-500/15 text-gold-300">
+                    <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center space-y-3 text-white">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-500/20 text-gold-300">
                         <Award className="w-6 h-6" />
                       </div>
                       <h3 className="font-display text-lg font-semibold">St. Teresa Gatura Girls</h3>
@@ -176,22 +184,22 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
                   )}
                 </div>
 
-                {/* Flush caption & playback bar below the image */}
+                {/* Flush ivory caption & playback bar below the image */}
                 {activeSlides.length > 0 && (
-                  <div className="p-4 sm:p-5 space-y-3.5 bg-[#0f4a35]">
+                  <div className="p-4 sm:p-5 space-y-3 bg-[#faf7f2]">
                     <div className="space-y-1 pr-2">
-                      <p className="font-display text-base sm:text-lg font-semibold leading-snug text-white">
+                      <p className="font-display text-base sm:text-lg font-semibold leading-snug text-[#0f4a35]">
                         {slide?.title || 'Life at St. Teresa Gatura'}
                       </p>
                       {slide?.subtitle && (
-                        <p className="text-xs sm:text-[13px] text-white/80 line-clamp-2 leading-relaxed">
+                        <p className="text-xs sm:text-[13px] text-[#3a5247] line-clamp-2 leading-relaxed">
                           {slide.subtitle}
                         </p>
                       )}
                     </div>
 
                     {activeSlides.length > 1 && (
-                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                      <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-[#0f4a35]/10">
                         <div className="flex items-center gap-1.5">
                           {activeSlides.map((_, idx) => (
                             <button
@@ -199,8 +207,8 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
                               onClick={() => setCurrentSlide(idx)}
                               className={`h-1.5 rounded-full transition-all duration-300 ${
                                 currentSlide === idx
-                                  ? 'w-7 bg-gold-400'
-                                  : 'w-2 bg-white/30 hover:bg-white/60'
+                                  ? 'w-7 bg-[#0f4a35]'
+                                  : 'w-2 bg-[#0f4a35]/20 hover:bg-[#0f4a35]/45'
                               }`}
                               aria-label={`Go to photo ${idx + 1}`}
                             />
@@ -210,7 +218,7 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => setIsPaused((prev) => !prev)}
-                            className="p-2 rounded-full border border-white/20 text-white/90 hover:bg-white/10 hover:text-white transition-colors"
+                            className="p-2 rounded-full ring-1 ring-[#0f4a35]/20 text-[#0f4a35] hover:bg-[#0f4a35]/10 transition-colors"
                             aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
                             title={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
                           >
@@ -218,14 +226,14 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
                           </button>
                           <button
                             onClick={prevSlide}
-                            className="p-2 rounded-full border border-white/20 text-white hover:bg-gold-500 hover:border-gold-500 hover:text-forest-950 transition-colors"
+                            className="p-2 rounded-full ring-1 ring-[#0f4a35]/20 text-[#0f4a35] hover:bg-[#0f4a35] hover:text-white transition-colors"
                             aria-label="Previous photo"
                           >
                             <ChevronLeft className="w-4 h-4" />
                           </button>
                           <button
                             onClick={nextSlide}
-                            className="p-2 rounded-full border border-white/20 text-white hover:bg-gold-500 hover:border-gold-500 hover:text-forest-950 transition-colors"
+                            className="p-2 rounded-full ring-1 ring-[#0f4a35]/20 text-[#0f4a35] hover:bg-[#0f4a35] hover:text-white transition-colors"
                             aria-label="Next photo"
                           >
                             <ChevronRight className="w-4 h-4" />
@@ -238,10 +246,10 @@ export const Hero: React.FC<HeroProps> = ({ onExplorePrograms, slides }) => {
               </div>
 
               {/* Static 50 Years heritage seal */}
-              <div className="hidden sm:flex absolute -top-6 -right-4 h-[4.75rem] w-[4.75rem] items-center justify-center rounded-full bg-[#0f4a35] shadow-xl ring-2 ring-gold-400/70">
+              <div className="hidden sm:flex absolute -top-6 -right-4 h-[4.75rem] w-[4.75rem] items-center justify-center rounded-full bg-[#0f4a35] shadow-xl ring-2 ring-gold-400">
                 <div className="text-center leading-none">
                   <p className="font-display text-2xl font-semibold text-gold-300">50</p>
-                  <p className="mt-0.5 text-[7.5px] font-bold uppercase tracking-[0.22em] text-white/85">
+                  <p className="mt-0.5 text-[7.5px] font-bold uppercase tracking-[0.22em] text-white/90">
                     Years
                   </p>
                 </div>

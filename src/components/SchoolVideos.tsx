@@ -109,6 +109,8 @@ export const SchoolVideos: React.FC<SchoolVideosProps> = ({ videos, isLoading = 
                       <img
                         src={activeVideo.thumbnailUrl || `https://img.youtube.com/vi/${activeVideo.videoId}/hqdefault.jpg`}
                         alt={activeVideo.title}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
@@ -182,6 +184,8 @@ export const SchoolVideos: React.FC<SchoolVideosProps> = ({ videos, isLoading = 
                         <img
                           src={thumb}
                           alt={video.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-slate-900/10 dark:bg-slate-950/20 group-hover:bg-slate-900/0 dark:group-hover:bg-slate-950/0 transition-colors" />

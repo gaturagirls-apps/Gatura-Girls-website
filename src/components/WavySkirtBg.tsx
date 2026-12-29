@@ -14,7 +14,7 @@ const PINSTRIPE = 'rgba(39, 51, 46, 0.85)';
 const SHADE_W = 96;
 const SHADE_H = 60;
 
-// Height of the static draped cloth surface at (x, y)
+// Height of the draped cloth surface at (x, y)
 function clothHeight(x: number, y: number, phase: number): number {
   const u = x * 0.92 + y * 0.39; // diagonal pleat direction
   const v = -x * 0.39 + y * 0.92;
@@ -24,7 +24,7 @@ function clothHeight(x: number, y: number, phase: number): number {
   return pleat + billow + ripple;
 }
 
-// Warp an undistorted plaid coordinate (x, y) onto the static draped cloth
+// Warp an undistorted plaid coordinate (x, y) onto the draped cloth
 function warpPoint(x: number, y: number, phase: number): [number, number] {
   const h = clothHeight(x, y, phase);
   const dx =
@@ -36,11 +36,19 @@ function warpPoint(x: number, y: number, phase: number): [number, number] {
 }
 
 interface WavySkirtBgProps {
-  /** Static fold offset so different sections show unique draped folds */
+  /** Initial fold offset so different sections show unique draped folds */
   phase?: number;
+  /** When true, gently ripples the cloth (used only on the splash screen) */
+  animate?: boolean;
+  /** Wave speed multiplier when animate is true (lower = calmer breeze) */
+  speed?: number;
 }
 
-export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
+export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
+  phase = 0.85,
+  animate = false,
+  speed = 0.45,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -56,21 +64,34 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
     if (!shadeCtx) return;
     const shadeImg = shadeCtx.createImageData(SHADE_W, SHADE_H);
 
-    let lastW = 0;
-    let lastH = 0;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimate = animate && !reducedMotion;
 
-    const render = () => {
+    let width = 0;
+    let height = 0;
+    let rafId = 0;
+    let currentPhase = phase;
+    let lastTime = performance.now();
+
+    const resize = (force = false) => {
       const rect = canvas.getBoundingClientRect();
-      const width = Math.max(1, Math.round(rect.width));
-      const height = Math.max(1, Math.round(rect.height));
-      if (width === lastW && height === lastH) return;
-      lastW = width;
-      lastH = height;
+      const nextW = Math.max(1, Math.round(rect.width));
+      const nextH = Math.max(1, Math.round(rect.height));
+      if (!force && nextW === width && nextH === height) return false;
+      width = nextW;
+      height = nextH;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return true;
+    };
+
+    const drawFrame = (p: number) => {
+      if (width === 0 || height === 0) return;
 
       // 1. Base ivory fabric
       ctx.fillStyle = BASE_COLOR;
@@ -93,13 +114,13 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
         ctx.beginPath();
         for (let j = 0; j <= yCount; j++) {
           const y = yStart + j * STEP;
-          const [wx, wy] = warpPoint(x0, y, phase);
+          const [wx, wy] = warpPoint(x0, y, p);
           if (j === 0) ctx.moveTo(wx, wy);
           else ctx.lineTo(wx, wy);
         }
         for (let j = yCount; j >= 0; j--) {
           const y = yStart + j * STEP;
-          const [wx, wy] = warpPoint(x1, y, phase);
+          const [wx, wy] = warpPoint(x1, y, p);
           ctx.lineTo(wx, wy);
         }
         ctx.closePath();
@@ -114,13 +135,13 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
         ctx.beginPath();
         for (let i = 0; i <= xCount; i++) {
           const x = xStart + i * STEP;
-          const [wx, wy] = warpPoint(x, y0, phase);
+          const [wx, wy] = warpPoint(x, y0, p);
           if (i === 0) ctx.moveTo(wx, wy);
           else ctx.lineTo(wx, wy);
         }
         for (let i = xCount; i >= 0; i--) {
           const x = xStart + i * STEP;
-          const [wx, wy] = warpPoint(x, y1, phase);
+          const [wx, wy] = warpPoint(x, y1, p);
           ctx.lineTo(wx, wy);
         }
         ctx.closePath();
@@ -136,7 +157,7 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
           const x = tx + offset;
           for (let j = 0; j <= yCount; j++) {
             const y = yStart + j * STEP;
-            const [wx, wy] = warpPoint(x, y, phase);
+            const [wx, wy] = warpPoint(x, y, p);
             if (j === 0) ctx.moveTo(wx, wy);
             else ctx.lineTo(wx, wy);
           }
@@ -148,7 +169,7 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
           const y = ty + offset;
           for (let i = 0; i <= xCount; i++) {
             const x = xStart + i * STEP;
-            const [wx, wy] = warpPoint(x, y, phase);
+            const [wx, wy] = warpPoint(x, y, p);
             if (i === 0) ctx.moveTo(wx, wy);
             else ctx.lineTo(wx, wy);
           }
@@ -163,12 +184,12 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
         const y = (sy / (SHADE_H - 1)) * height;
         for (let sx = 0; sx < SHADE_W; sx++) {
           const x = (sx / (SHADE_W - 1)) * width;
-          const h = clothHeight(x, y, phase);
+          const h = clothHeight(x, y, p);
           const dhdx =
-            (clothHeight(x + sampleEps, y, phase) - clothHeight(x - sampleEps, y, phase)) /
+            (clothHeight(x + sampleEps, y, p) - clothHeight(x - sampleEps, y, p)) /
             (sampleEps * 2);
           const dhdy =
-            (clothHeight(x, y + sampleEps, phase) - clothHeight(x, y - sampleEps, phase)) /
+            (clothHeight(x, y + sampleEps, p) - clothHeight(x, y - sampleEps, p)) /
             (sampleEps * 2);
 
           const light = -(dhdx * 0.85 + dhdy * 0.45) * 34;
@@ -195,18 +216,39 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({ phase = 0.85 }) => {
       ctx.drawImage(shadeCanvas, 0, 0, width, height);
     };
 
-    render();
+    const handleResize = () => {
+      if (resize()) {
+        drawFrame(currentPhase);
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      currentPhase += dt * speed;
+      drawFrame(currentPhase);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    resize(true);
+    drawFrame(currentPhase);
+
+    if (shouldAnimate) {
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
 
     const resizeObserver =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(render) : null;
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
     if (resizeObserver) resizeObserver.observe(canvas);
-    window.addEventListener('resize', render);
+    window.addEventListener('resize', handleResize);
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       if (resizeObserver) resizeObserver.disconnect();
-      window.removeEventListener('resize', render);
+      window.removeEventListener('resize', handleResize);
     };
-  }, [phase]);
+  }, [phase, animate, speed]);
 
   return (
     <canvas
