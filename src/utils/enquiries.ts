@@ -77,6 +77,14 @@ export const REPLY_TEMPLATES: ReplyTemplate[] = [
     },
   },
   {
+    id: 'directions',
+    label: 'Directions & Matatu',
+    buildText: (msg) => {
+      const ref = msg.referenceCode ? ` (Ref: ${msg.referenceCode})` : '';
+      return `Hello ${msg.name}, here are directions to ${SCHOOL_NAME}${ref}: By personal vehicle, drive from Thika → Blue Post → Gatanga → Kirwara all the way to Gatura. By public transport, go to Thika Naivas Supermarket and take a TKN Travellers Nissan matatu directly to Gatura. Call ${SCHOOL_PHONE_DISPLAY} if you need help on the way.`;
+    },
+  },
+  {
     id: 'callback',
     label: 'Acknowledge / Will Call',
     buildText: (msg) => {
@@ -86,10 +94,23 @@ export const REPLY_TEMPLATES: ReplyTemplate[] = [
   },
 ];
 
+const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
 export function generateReferenceCode(): string {
   const year = new Date().getFullYear();
-  const digits = Math.floor(1000 + Math.random() * 9000);
-  return `STG-${year}-${digits}`;
+  let suffix = '';
+  for (let i = 0; i < 6; i += 1) {
+    suffix += REF_ALPHABET[Math.floor(Math.random() * REF_ALPHABET.length)];
+  }
+  return `STG-${year}-${suffix}`;
+}
+
+export function getSenderInitials(name?: string | null): string {
+  const cleaned = (name || '').trim();
+  if (!cleaned) return 'P';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 /**
@@ -98,8 +119,12 @@ export function generateReferenceCode(): string {
  */
 export function normalizeKenyaPhone(raw?: string | null): string {
   if (!raw) return '';
-  const digits = raw.replace(/\D/g, '');
+  let digits = raw.replace(/\D/g, '');
   if (!digits) return '';
+  // Fix common Kenyan typo: "+254 0712 345 678" -> "254712345678"
+  if (digits.startsWith('2540') && digits.length >= 13) {
+    digits = `254${digits.slice(4)}`;
+  }
   if (digits.startsWith('254') && digits.length >= 12) return digits;
   if (digits.startsWith('0') && digits.length === 10) return `254${digits.slice(1)}`;
   if ((digits.startsWith('7') || digits.startsWith('1')) && digits.length === 9) return `254${digits}`;
@@ -217,7 +242,7 @@ export function exportEnquiriesToCsv(messages: ContactMessage[]): void {
       dt ? dt.toISOString() : '',
       m.name,
       m.phone || '',
-      m.email,
+      m.email || '',
       m.preferredChannel || '',
       m.subject || 'General Enquiry',
       m.studentName || '',

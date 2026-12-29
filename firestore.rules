@@ -178,9 +178,13 @@ service cloud.firestore {
 
     function isValidContactMessage(data) {
       return isValidString(data.name, 1, 150)
-        && isValidString(data.email, 3, 254)
-        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && isOptionalString(data, 'email', 254)
+        && (!('email' in data) || data.email == '' || data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'))
         && isOptionalString(data, 'phone', 40)
+        && (
+          ('email' in data && data.email is string && data.email.size() >= 3)
+          || ('phone' in data && data.phone is string && data.phone.size() >= 9)
+        )
         && isOptionalString(data, 'subject', 150)
         && isValidString(data.message, 1, 5000)
         && data.status in ['unread', 'read', 'in_progress', 'replied', 'closed']
@@ -395,7 +399,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && existing().senderId == request.auth.uid);
       allow create: if isValidId(messageId)
         && isValidContactMessage(incoming())
-        && incoming().keys().hasAll(['name', 'email', 'message', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasAll(['name', 'message', 'status', 'createdAt', 'updatedAt'])
         && incoming().keys().hasOnly([
           'name',
           'email',

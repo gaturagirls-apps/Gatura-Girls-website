@@ -122,6 +122,29 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
 
         </div>
 
+        {/* Official School Sponsor lockup */}
+        <div className="flex flex-col sm:flex-row items-center gap-5 rounded-2xl border border-white/15 bg-white/[0.04] dark:bg-white/[0.03] px-6 py-5 backdrop-blur-sm">
+          <div className="shrink-0 rounded-xl bg-white p-2 shadow-lg ring-1 ring-gold-400/40">
+            <img
+              src="/assets/aistudio/Gemini_Generated_Image_f9a885c9d880ab78_eb0c17ce.png"
+              alt="Catholic Diocese of Murang'a — Official School Sponsor crest"
+              loading="lazy"
+              className="h-20 sm:h-24 w-auto object-contain"
+            />
+          </div>
+          <div className="space-y-1 text-center sm:text-left">
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-gold-400">
+              Official School Sponsor
+            </p>
+            <h4 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-white">
+              Catholic Diocese of Murang'a
+            </h4>
+            <p className="text-xs font-light text-white/80 max-w-xl">
+              United in Love · Supporting holistic Catholic education and moral stewardship at St. Teresa Gatura Girls.
+            </p>
+          </div>
+        </div>
+
         {/* Bottom strip */}
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/15 pt-8 text-xs text-white/80 sm:flex-row">
           <p>© {new Date().getFullYear()} St. Teresa Gatura Girls Senior School. All Rights Reserved.</p>

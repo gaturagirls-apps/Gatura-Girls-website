@@ -386,7 +386,10 @@ export function validateAndSanitizePayload(
       const referenceCode = cleanString(raw.referenceCode, FIELD_LIMITS.messages.referenceCode);
 
       if (!name) throw new Error('Please enter your full name.');
-      if (!validateEmail(email)) throw new Error('Please enter a valid email address.');
+      if (email && !validateEmail(email)) throw new Error('Please enter a valid email address.');
+      if (!email && phone.length < 9) {
+        throw new Error('Please enter either a valid phone number or an email address.');
+      }
       if (!message) throw new Error('Please enter your message.');
 
       clean.name = name;

@@ -88,6 +88,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
   }, [cooldown]);
 
   const phoneRequired = formData.preferredChannel !== 'email';
+  const emailRequired = formData.preferredChannel === 'email';
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -152,11 +153,15 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
     const trimmedStudentGrade = formData.studentGrade.trim();
     const trimmedSubject = formData.subject.trim() || 'General Enquiry';
 
-    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
-      setError('Please fill in your full name, email address, and enquiry message.');
+    if (!trimmedName || !trimmedMessage) {
+      setError('Please fill in your full name and enquiry message.');
       return;
     }
-    if (!validateEmail(trimmedEmail)) {
+    if (emailRequired && !trimmedEmail) {
+      setError('Please enter your email address so our office can reply by email.');
+      return;
+    }
+    if (trimmedEmail && !validateEmail(trimmedEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
@@ -168,6 +173,10 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
     }
     if (trimmedPhone && !normalizeKenyaPhone(trimmedPhone)) {
       setError('Please enter a valid phone number (e.g. 0712 345 678 or +254 712 345 678).');
+      return;
+    }
+    if (!trimmedEmail && !trimmedPhone) {
+      setError('Please provide either your phone number or your email address.');
       return;
     }
 
@@ -400,8 +409,33 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                   Submit a Parent or General Enquiry
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Every enquiry receives a reference code and goes directly to the school administration desk.
+                  Every enquiry receives a reference code and goes directly to the school administration desk. Email is optional when you provide your phone number.
                 </p>
+              </div>
+
+              {/* Fast Direct Reach Bar for Parents on Mobile / Slow Data */}
+              <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
+                <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200 mr-auto">
+                  Quickest way to reach us:
+                </span>
+                <a
+                  href={`https://wa.me/${SCHOOL_PHONE_RAW}?text=${encodeURIComponent(
+                    'Hello St. Teresa Gatura Girls Senior School, I have a Grade 10 / parent enquiry.'
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1fb858] text-slate-950 font-extrabold text-xs transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp Office</span>
+                </a>
+                <a
+                  href={`tel:+${SCHOOL_PHONE_RAW}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 font-bold text-xs transition-colors"
+                >
+                  <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                  <span>Call {SCHOOL_PHONE_DISPLAY}</span>
+                </a>
               </div>
 
               {receipt ? (
@@ -609,12 +643,12 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        Email Address *
+                        Email Address {emailRequired ? '*' : '(Optional)'}
                       </label>
                       <input
                         type="email"
                         name="email"
-                        required
+                        required={emailRequired}
                         maxLength={FIELD_LIMITS.messages.email}
                         value={formData.email}
                         onChange={handleChange}
@@ -677,9 +711,14 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Message Content *
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Message Content *
+                      </label>
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                        {formData.message.length} / {FIELD_LIMITS.messages.message}
+                      </span>
+                    </div>
                     <textarea
                       name="message"
                       rows={4}
