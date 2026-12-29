@@ -6,9 +6,31 @@ const PIN_1 = 110.75;
 const PIN_2 = 120.75;
 const STEP = 20;
 
-const BASE_COLOR = '#f1f0e8';
-const GREEN_BAND = 'rgba(28, 110, 80, 0.55)';
-const PINSTRIPE = 'rgba(39, 51, 46, 0.85)';
+const LIGHT_PALETTE = {
+  base: '#f1f0e8',
+  greenBand: 'rgba(28, 110, 80, 0.55)',
+  pinstripe: 'rgba(39, 51, 46, 0.85)',
+  highlightRgb: [255, 255, 250] as const,
+  highlightScale: 0.22,
+  highlightCap: 0.26,
+  shadowRgb: [9, 28, 20] as const,
+  shadowScale: 0.25,
+  shadowTrough: 0.05,
+  shadowCap: 0.32,
+};
+
+const DARK_PALETTE = {
+  base: '#10261c',
+  greenBand: 'rgba(38, 128, 92, 0.45)',
+  pinstripe: 'rgba(5, 12, 9, 0.90)',
+  highlightRgb: [236, 214, 152] as const,
+  highlightScale: 0.10,
+  highlightCap: 0.11,
+  shadowRgb: [3, 9, 6] as const,
+  shadowScale: 0.34,
+  shadowTrough: 0.08,
+  shadowCap: 0.42,
+};
 
 // Small offscreen lighting buffer scaled smoothly by the GPU for silky 3D folds
 const SHADE_W = 96;
@@ -73,6 +95,7 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
     let height = 0;
     let rafId = 0;
     let currentPhase = phase;
+    let isDark = document.documentElement.classList.contains('dark');
     let lastTime = performance.now();
 
     const resize = (force = false) => {
@@ -92,9 +115,10 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
 
     const drawFrame = (p: number) => {
       if (width === 0 || height === 0) return;
+      const palette = isDark ? DARK_PALETTE : LIGHT_PALETTE;
 
-      // 1. Base ivory fabric
-      ctx.fillStyle = BASE_COLOR;
+      // 1. Base fabric
+      ctx.fillStyle = palette.base;
       ctx.fillRect(0, 0, width, height);
 
       const xStart = -TILE * 2;
@@ -106,7 +130,7 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
       const yCount = Math.ceil((yEnd - yStart) / STEP);
 
       // 2. Wide vertical green blocks
-      ctx.fillStyle = GREEN_BAND;
+      ctx.fillStyle = palette.greenBand;
       const firstColTile = Math.floor(xStart / TILE) * TILE;
       for (let tx = firstColTile; tx <= xEnd; tx += TILE) {
         const x0 = tx;
@@ -149,7 +173,7 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
       }
 
       // 4. Crisp dark double pinstripes (vertical)
-      ctx.strokeStyle = PINSTRIPE;
+      ctx.strokeStyle = palette.pinstripe;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       for (let tx = firstColTile; tx <= xEnd; tx += TILE) {
@@ -196,17 +220,17 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
           const idx = (sy * SHADE_W + sx) * 4;
 
           if (light >= 0) {
-            const alpha = Math.min(0.26, light * 0.22);
-            data[idx] = 255;
-            data[idx + 1] = 255;
-            data[idx + 2] = 250;
+            const alpha = Math.min(palette.highlightCap, light * palette.highlightScale);
+            data[idx] = palette.highlightRgb[0];
+            data[idx + 1] = palette.highlightRgb[1];
+            data[idx + 2] = palette.highlightRgb[2];
             data[idx + 3] = Math.round(alpha * 255);
           } else {
-            const trough = Math.max(0, -h) * 0.05;
-            const alpha = Math.min(0.32, -light * 0.25 + trough);
-            data[idx] = 9;
-            data[idx + 1] = 28;
-            data[idx + 2] = 20;
+            const trough = Math.max(0, -h) * palette.shadowTrough;
+            const alpha = Math.min(palette.shadowCap, -light * palette.shadowScale + trough);
+            data[idx] = palette.shadowRgb[0];
+            data[idx + 1] = palette.shadowRgb[1];
+            data[idx + 2] = palette.shadowRgb[2];
             data[idx + 3] = Math.round(alpha * 255);
           }
         }
@@ -238,6 +262,18 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
       rafId = requestAnimationFrame(tick);
     }
 
+    const themeObserver = new MutationObserver(() => {
+      const nextDark = document.documentElement.classList.contains('dark');
+      if (nextDark !== isDark) {
+        isDark = nextDark;
+        if (!shouldAnimate) drawFrame(currentPhase);
+      }
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
     const resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
     if (resizeObserver) resizeObserver.observe(canvas);
@@ -245,6 +281,7 @@ export const WavySkirtBg: React.FC<WavySkirtBgProps> = ({
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      themeObserver.disconnect();
       if (resizeObserver) resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
     };

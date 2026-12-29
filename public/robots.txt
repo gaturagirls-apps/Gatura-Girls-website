@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://gatura-girls-website.vercel.app/sitemap.xml

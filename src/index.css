@@ -180,6 +180,7 @@ a:focus-visible,
 }
 
 .dark .section-title em,
+.dark .gold-shimmer,
 .gold-shimmer-dark {
   background-image: linear-gradient(100deg, #dcb04a 0%, #f6e5b4 30%, #fffaf0 46%, #f6e5b4 62%, #dcb04a 100%);
 }
@@ -283,6 +284,32 @@ a:focus-visible,
 .site-nav a,
 .site-nav button {
   color: #ffffff;
+}
+
+/* Nocturnal dark mode harmony for cloth fallback and top navigation */
+.dark .skirt-bg {
+  background-color: #10261c;
+  background-image:
+    repeating-linear-gradient(100deg,
+      rgba(0,0,0,.22) 0px, rgba(0,0,0,0) 40px,
+      rgba(255,255,255,.04) 90px, rgba(0,0,0,0) 140px,
+      rgba(0,0,0,.16) 200px, rgba(0,0,0,0) 260px),
+    repeating-linear-gradient(90deg,
+      transparent 0 110px, rgba(5,12,9,.85) 110px 111.5px,
+      transparent 111.5px 120px, rgba(5,12,9,.85) 120px 121.5px,
+      transparent 121.5px 160px),
+    repeating-linear-gradient(0deg,
+      transparent 0 110px, rgba(5,12,9,.85) 110px 111.5px,
+      transparent 111.5px 120px, rgba(5,12,9,.85) 120px 121.5px,
+      transparent 121.5px 160px),
+    repeating-linear-gradient(90deg,
+      rgba(38,128,92,.45) 0 80px, transparent 80px 160px),
+    repeating-linear-gradient(0deg,
+      rgba(38,128,92,.45) 0 80px, transparent 80px 160px);
+}
+.dark .site-nav {
+  background: rgba(9, 25, 19, 0.94);
+  border-bottom: 1px solid rgba(236, 206, 124, 0.14);
 }
 
 /* The green-and-white check of the school uniform, as a quiet texture */

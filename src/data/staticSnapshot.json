@@ -1,10 +1,61 @@
 {
-  "exportedAt": null,
+  "exportedAt": "2026-12-29T08:56:00Z",
   "news": [],
   "jobs": [],
   "banners": [],
   "gallery": [],
   "leadership": [],
   "heroSlides": [],
-  "featuredVideos": []
+  "featuredVideos": [
+    {
+      "id": "yt-SzjysjdUqrM",
+      "title": "Bikira Maria, Nyota Ya Matumaini (Official Music Video)",
+      "youtubeUrl": "https://www.youtube.com/watch?v=SzjysjdUqrM",
+      "videoId": "SzjysjdUqrM",
+      "description": "St. Teresa Gatura Girls High School Choir — Catholic Diocese of Murang'a",
+      "featured": true,
+      "order": 1,
+      "thumbnailUrl": "https://i.ytimg.com/vi/SzjysjdUqrM/hqdefault.jpg"
+    },
+    {
+      "id": "yt-7-OHxFfPgqg",
+      "title": "Asante — St. Teresa Gatura Girls High School Choir (Official Video)",
+      "youtubeUrl": "https://www.youtube.com/watch?v=7-OHxFfPgqg",
+      "videoId": "7-OHxFfPgqg",
+      "description": "Official thanksgiving choir song by St. Teresa Gatura Girls High School Choir",
+      "featured": false,
+      "order": 2,
+      "thumbnailUrl": "https://i.ytimg.com/vi/7-OHxFfPgqg/hqdefault.jpg"
+    },
+    {
+      "id": "yt-d4gbQWBkkHg",
+      "title": "Jimbo Katoliki La Murang'a (Official Choir Video)",
+      "youtubeUrl": "https://www.youtube.com/watch?v=d4gbQWBkkHg",
+      "videoId": "d4gbQWBkkHg",
+      "description": "Official song performed by Gatura Girls Choir for the Catholic Diocese of Murang'a",
+      "featured": false,
+      "order": 3,
+      "thumbnailUrl": "https://i.ytimg.com/vi/d4gbQWBkkHg/hqdefault.jpg"
+    },
+    {
+      "id": "yt-nxlavbtUUfI",
+      "title": "Tamasha La Muziki Mtakatifu — Great Concert",
+      "youtubeUrl": "https://www.youtube.com/watch?v=nxlavbtUUfI",
+      "videoId": "nxlavbtUUfI",
+      "description": "Sacred music concert performance by St. Teresa Gatura Girls",
+      "featured": false,
+      "order": 4,
+      "thumbnailUrl": "https://i.ytimg.com/vi/nxlavbtUUfI/hqdefault.jpg"
+    },
+    {
+      "id": "yt-3ucvYtalOZU",
+      "title": "Tamasha La Muziki Mtakatifu — St. Teresa Gatura Girls",
+      "youtubeUrl": "https://www.youtube.com/watch?v=3ucvYtalOZU",
+      "videoId": "3ucvYtalOZU",
+      "description": "Sacred music festival highlight by St. Teresa Gatura Girls",
+      "featured": false,
+      "order": 5,
+      "thumbnailUrl": "https://i.ytimg.com/vi/3ucvYtalOZU/hqdefault.jpg"
+    }
+  ]
 }

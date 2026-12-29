@@ -27,14 +27,14 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
   };
 
   return (
-    <footer className="skirt-bg relative isolate overflow-hidden border-t-2 border-gold-400/60 text-white">
+    <footer className="skirt-bg relative isolate overflow-hidden border-t-2 border-gold-400/60 dark:border-gold-500/30 text-white">
       {/* Full static wavy skirt cloth background */}
       <WavySkirtBg phase={2.1} />
 
       {/* Rich translucent school-green tint so the plaid stays clearly visible with zero container box */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[#0d4230]/72"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[#0d4230]/72 dark:bg-[#06150f]/82"
       />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-16 pb-10 space-y-10 sm:space-y-12">

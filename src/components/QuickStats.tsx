@@ -96,7 +96,7 @@ export const QuickStats: React.FC = () => {
   ];
 
   return (
-    <section className="relative z-20 -mt-24 sm:-mt-28 pb-14" aria-label="School at a glance">
+    <section className="relative z-20 mt-4 sm:-mt-12 lg:-mt-16 pb-14" aria-label="School at a glance">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div ref={ref} className="stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {stats.map((stat) => {

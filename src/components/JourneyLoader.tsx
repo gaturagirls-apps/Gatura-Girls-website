@@ -1,11 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MapPin } from 'lucide-react';
-import { WavySkirtBg } from './WavySkirtBg';
 
 /**
- * Lightweight opening route indicator shown once per session:
+ * Clean, cloth-free opening route splash screen shown on every load and refresh:
  * Thika -> Blue Post -> Gatanga -> Kirwara -> Gatura.
- * Rests over the gently waving school uniform cloth.
  *
  * Includes an independent wall-clock timeout failsafe and instant Skip handler
  * so visitors on throttled background tabs, WhatsApp in-app browsers, or slow
@@ -14,7 +12,6 @@ import { WavySkirtBg } from './WavySkirtBg';
 
 const STOPS = ['Thika', 'Blue Post', 'Gatanga', 'Kirwara', 'Gatura'];
 
-const SEEN_KEY = 'gatura-journey-seen';
 const ROUTE_DURATION_MS = 1450;
 const HARD_CAP_MS = 2400;
 const FORCE_EXIT_MS = 3200;
@@ -32,14 +29,8 @@ const pageIsReady = () => {
 type Phase = 'active' | 'leaving' | 'done';
 
 export const JourneyLoader: React.FC = () => {
-  const [shouldShow] = useState(() => {
-    if (prefersReducedMotion()) return false;
-    try {
-      return !sessionStorage.getItem(SEEN_KEY);
-    } catch {
-      return true;
-    }
-  });
+  // Always show on page load & refresh (skip only for reduced-motion preference)
+  const [shouldShow] = useState(() => !prefersReducedMotion());
 
   const [phase, setPhase] = useState<Phase>(shouldShow ? 'active' : 'done');
   const [progress, setProgress] = useState(0);
@@ -53,11 +44,6 @@ export const JourneyLoader: React.FC = () => {
 
   useEffect(() => {
     if (!shouldShow) return;
-    try {
-      sessionStorage.setItem(SEEN_KEY, '1');
-    } catch {
-      /* private browsing: safe to ignore */
-    }
 
     let raf = 0;
     let holdTimer = 0;
@@ -137,22 +123,13 @@ export const JourneyLoader: React.FC = () => {
 
   return (
     <div
-      className={`skirt-bg fixed inset-0 z-[200] isolate flex items-center justify-center overflow-hidden px-5 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[200] flex items-center justify-center overflow-hidden px-5 bg-[radial-gradient(ellipse_75%_55%_at_50%_42%,rgba(46,138,97,0.32),transparent_70%),linear-gradient(180deg,#133d2b_0%,#09130f_100%)] transition-opacity duration-300 ${
         phase === 'leaving' ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       aria-busy={phase === 'active'}
       role="status"
       aria-live="polite"
     >
-      {/* Slowly waving uniform cloth background */}
-      <WavySkirtBg phase={0.85} animate speed={0.45} />
-
-      {/* Feathered same-color ivory glow behind content — zero box, crisp readability */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_90%_72%_at_50%_50%,rgba(241,240,232,0.92)_0%,rgba(241,240,232,0.78)_46%,rgba(241,240,232,0.06)_85%)]"
-      />
-
       <div className="relative w-full max-w-lg text-center space-y-6">
         <div className="space-y-3">
           <img
@@ -160,13 +137,13 @@ export const JourneyLoader: React.FC = () => {
             alt="St. Teresa Gatura Girls Senior School"
             width={72}
             height={84}
-            className="h-16 sm:h-20 w-auto mx-auto drop-shadow-[0_6px_14px_rgba(15,74,53,0.22)]"
+            className="h-16 sm:h-20 w-auto mx-auto drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
           />
           <div className="space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#8a6410]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#ecce7c]">
               Gatanga Sub-County · Murang&apos;a
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#0b3828] tracking-tight">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white tracking-tight">
               St. Teresa Gatura Girls
             </h1>
           </div>
@@ -176,19 +153,19 @@ export const JourneyLoader: React.FC = () => {
         <div className="pt-2 pb-1">
           <div className="relative mx-3 sm:mx-5">
             {/* Base track */}
-            <div className="h-[3px] w-full rounded-full bg-[#0f4a35]/20" />
-            {/* Animated deep-green to gold route line */}
+            <div className="h-[3px] w-full rounded-full bg-white/15" />
+            {/* Animated gold route line */}
             <div
-              className="absolute top-0 left-0 h-[3px] rounded-full bg-gradient-to-r from-[#0f4a35] via-[#1c6e50] to-[#b88a22]"
-              style={{ width: `${fillPct}%`, transition: 'width 90ms linear' }}
+              className="absolute top-0 left-0 h-[3px] rounded-full bg-gradient-to-r from-[#d4a843] via-[#f6e5b4] to-[#ecce7c] transition-[width] duration-100 ease-linear"
+              style={{ width: `${fillPct}%` }}
             />
             {/* Moving pin marker */}
             <div
-              className="absolute -top-3.5 -translate-x-1/2 drop-shadow-[0_2px_4px_rgba(15,74,53,0.25)]"
-              style={{ left: `${fillPct}%`, transition: 'left 90ms linear' }}
+              className="absolute -top-3.5 -translate-x-1/2 text-[#f6e5b4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] transition-[left] duration-100 ease-linear"
+              style={{ left: `${fillPct}%` }}
               aria-hidden="true"
             >
-              <MapPin className="w-4 h-4 fill-[#b88a22] text-[#0b3828]" />
+              <MapPin className="w-4 h-4 fill-[#ecce7c] text-[#0d2c1e]" />
             </div>
 
             {/* Stop nodes & labels */}
@@ -201,17 +178,17 @@ export const JourneyLoader: React.FC = () => {
                     <span
                       className={`h-3 w-3 rounded-full border-2 transition-all duration-200 ${
                         reached
-                          ? 'bg-[#0f4a35] border-[#f1f0e8] scale-110 ring-2 ring-[#b88a22]/60'
-                          : 'bg-[#f1f0e8] border-[#0f4a35]/40'
+                          ? 'bg-[#ecce7c] border-[#fff6d6] scale-110 shadow-[0_0_10px_rgba(236,206,124,0.65)]'
+                          : 'bg-[#123c2a] border-[#ecce7c]/50'
                       }`}
                     />
                     <span
-                      className={`mt-2.5 text-[10px] sm:text-xs whitespace-nowrap transition-colors duration-200 ${
+                      className={`mt-2.5 text-[10px] sm:text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${
                         current
-                          ? 'font-bold text-[#0b3828]'
+                          ? 'text-[#fff6d6]'
                           : reached
-                          ? 'font-semibold text-[#1c6e50]'
-                          : 'font-medium text-[#0f4a35]/50'
+                          ? 'text-[#ecce7c]'
+                          : 'text-white/45'
                       }`}
                     >
                       {stop}
@@ -222,7 +199,7 @@ export const JourneyLoader: React.FC = () => {
             </div>
           </div>
 
-          <p className="mt-10 text-xs font-medium text-[#1f3d30]">
+          <p className="mt-10 text-xs text-white/75">
             Via Blue Post &middot; TKN Travellers matatu from Thika Naivas
           </p>
         </div>
@@ -237,7 +214,7 @@ export const JourneyLoader: React.FC = () => {
               setPhase('done');
             }
           }}
-          className="inline-flex items-center justify-center rounded-full border border-[#0f4a35]/30 bg-[#faf7f2]/85 hover:bg-[#0f4a35] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0f4a35] hover:text-white transition-colors"
+          className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 hover:bg-white/15 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/80 hover:text-white transition-colors"
         >
           Skip
         </button>
