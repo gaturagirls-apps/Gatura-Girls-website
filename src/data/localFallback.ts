@@ -1,12 +1,24 @@
 /// <reference types="vite/client" />
-import { GalleryItem, HeroSlide } from '../types';
+import {
+  BannerAd,
+  FeaturedVideo,
+  GalleryItem,
+  HeroSlide,
+  JobPosting,
+  LeadershipProfile,
+  NewsItem,
+} from '../types';
+import snapshot from './staticSnapshot.json';
 
 /**
- * Offline / quota fallback. Drop images into:
+ * Offline / static bundle content. Drop images into:
  *   src/assets/fallback/hero/*                      -> hero slides
  *   src/assets/fallback/gallery/<Category>/*        -> gallery photos
  * where <Category> is Events, Facilities, Sports, Academics or "Student Life".
- * They are shown only when Firestore returns nothing (e.g. quota exceeded).
+ *
+ * When PUBLIC_STATIC_MODE is true, these images (plus any records exported into
+ * src/data/staticSnapshot.json from the Admin Console) power the entire public
+ * website with ZERO Firestore reads or writes.
  */
 const heroFiles = import.meta.glob('../assets/fallback/hero/*.{jpg,jpeg,png,webp,avif}', {
   eager: true,
@@ -48,3 +60,31 @@ export const LOCAL_GALLERY: GalleryItem[] = Object.entries(galleryFiles)
     const name = readableName(path);
     return [{ id: `local-gallery-${i}`, title: name, category, imageUrl: url, caption: name }];
   });
+
+const rawSnapshot = snapshot as {
+  exportedAt?: string | null;
+  news?: NewsItem[];
+  jobs?: JobPosting[];
+  banners?: BannerAd[];
+  gallery?: GalleryItem[];
+  leadership?: LeadershipProfile[];
+  heroSlides?: HeroSlide[];
+  featuredVideos?: FeaturedVideo[];
+};
+
+const snapshotHero = Array.isArray(rawSnapshot.heroSlides) ? rawSnapshot.heroSlides : [];
+const snapshotGallery = Array.isArray(rawSnapshot.gallery) ? rawSnapshot.gallery : [];
+const snapshotBanners = Array.isArray(rawSnapshot.banners)
+  ? rawSnapshot.banners.filter((b) => b && b.active)
+  : [];
+
+export const STATIC_PUBLIC_DATA = {
+  news: Array.isArray(rawSnapshot.news) ? rawSnapshot.news : [],
+  jobs: Array.isArray(rawSnapshot.jobs) ? rawSnapshot.jobs : [],
+  banners: snapshotBanners,
+  gallery: snapshotGallery.length > 0 ? snapshotGallery : LOCAL_GALLERY,
+  leadership: Array.isArray(rawSnapshot.leadership) ? rawSnapshot.leadership : [],
+  heroSlides: snapshotHero.length > 0 ? snapshotHero : LOCAL_HERO_SLIDES,
+  featuredVideos: Array.isArray(rawSnapshot.featuredVideos) ? rawSnapshot.featuredVideos : [],
+};
+

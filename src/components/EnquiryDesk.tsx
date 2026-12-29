@@ -197,8 +197,11 @@ export const EnquiryDesk: React.FC<EnquiryDeskProps> = ({
 
   useEffect(() => {
     loadMessages(true, null);
+  }, [loadMessages]);
+
+  useEffect(() => {
     loadCounts();
-  }, [loadMessages, loadCounts]);
+  }, [loadCounts]);
 
   const handleRefresh = () => {
     loadMessages(true, null);

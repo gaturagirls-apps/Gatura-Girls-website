@@ -22,6 +22,7 @@ import { INITIAL_FAQS, INITIAL_LINKS } from './data/initialData';
 import { LOCAL_GALLERY, LOCAL_HERO_SLIDES } from './data/localFallback';
 import { FAQItem, UsefulLink } from './types';
 import { useAppData } from './hooks/useAppData';
+import { PUBLIC_STATIC_MODE } from './config/dataMode';
 import { SCHOOL_PHONE_RAW } from './utils/enquiries';
 
 // Code-split Admin Console so public visitors never download admin/editor JS
@@ -56,6 +57,7 @@ export default function App() {
     loadingMoreJobs,
     onLoadMoreJobs,
     offlineWarning,
+    adminLoadedLive,
     refreshData,
     updateCollection,
   } = useAppData();
@@ -194,7 +196,7 @@ export default function App() {
       
       <JourneyLoader />
 
-      {offlineWarning && !warningDismissed && !adminOpen && (
+      {!PUBLIC_STATIC_MODE && offlineWarning && !warningDismissed && !adminOpen && (
         <div
           role="status"
           className="fixed bottom-4 left-4 right-20 sm:right-auto sm:max-w-md z-40 flex items-center justify-between gap-3 rounded-2xl bg-amber-500 text-amber-950 px-4 py-3 text-xs sm:text-sm font-semibold shadow-xl border border-amber-600/30"
@@ -240,7 +242,9 @@ export default function App() {
         />
 
         {/* 5. Single Compact School Videos Showcase */}
-        <SchoolVideos videos={featuredVideos} />
+        {(!PUBLIC_STATIC_MODE || featuredVideos.length > 0) && (
+          <SchoolVideos videos={featuredVideos} />
+        )}
 
         {/* 6. Leadership Section */}
         <Leadership profiles={leadership} />
@@ -257,12 +261,12 @@ export default function App() {
         {/* 9. Campus Photo Gallery */}
         <GalleryGrid
           gallery={gallery.length > 0 ? gallery : LOCAL_GALLERY}
-          categoryCounts={gallery.length > 0 ? galleryCategoryCounts : undefined}
+          categoryCounts={!PUBLIC_STATIC_MODE && gallery.length > 0 ? galleryCategoryCounts : undefined}
           activeCategory={galleryCategory}
-          onCategoryChange={onGalleryCategoryChange}
-          hasMore={galleryHasMore}
+          onCategoryChange={PUBLIC_STATIC_MODE && !adminLoadedLive ? undefined : onGalleryCategoryChange}
+          hasMore={PUBLIC_STATIC_MODE && !adminLoadedLive ? false : galleryHasMore}
           loadingMore={loadingMoreGallery}
-          onLoadMore={onLoadMoreGallery}
+          onLoadMore={PUBLIC_STATIC_MODE && !adminLoadedLive ? undefined : onLoadMoreGallery}
         />
 
         {/* 10. News & Career Vacancies Noticeboard */}
@@ -273,13 +277,13 @@ export default function App() {
           newsCount={newsCount}
           jobsCount={jobsCount}
           newsCategory={newsCategory}
-          onNewsCategoryChange={onNewsCategoryChange}
-          newsHasMore={newsHasMore}
+          onNewsCategoryChange={PUBLIC_STATIC_MODE && !adminLoadedLive ? undefined : onNewsCategoryChange}
+          newsHasMore={PUBLIC_STATIC_MODE && !adminLoadedLive ? false : newsHasMore}
           loadingMoreNews={loadingMoreNews}
-          onLoadMoreNews={onLoadMoreNews}
-          jobsHasMore={jobsHasMore}
+          onLoadMoreNews={PUBLIC_STATIC_MODE && !adminLoadedLive ? undefined : onLoadMoreNews}
+          jobsHasMore={PUBLIC_STATIC_MODE && !adminLoadedLive ? false : jobsHasMore}
           loadingMoreJobs={loadingMoreJobs}
-          onLoadMoreJobs={onLoadMoreJobs}
+          onLoadMoreJobs={PUBLIC_STATIC_MODE && !adminLoadedLive ? undefined : onLoadMoreJobs}
         />
 
         {/* 11. Contact Us & Instant Form */}
@@ -320,6 +324,7 @@ export default function App() {
             heroSlides={heroSlides}
             featuredVideos={featuredVideos}
             links={links}
+            adminLoadedLive={adminLoadedLive}
             onRefreshData={refreshData}
             galleryCount={galleryCount}
             newsCount={newsCount}

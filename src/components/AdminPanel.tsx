@@ -18,6 +18,7 @@ import {
   FeaturedVideo,
 } from '../types';
 import { ADMIN_EMAILS, isAuthorizedAdminEmail } from '../utils/validation';
+import { PUBLIC_STATIC_MODE } from '../config/dataMode';
 import {
   getStoredCloudinaryConfig,
   saveCloudinaryConfig,
@@ -51,6 +52,7 @@ import {
   Check,
   Cloud,
   Trash2,
+  Download,
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -64,6 +66,7 @@ interface AdminPanelProps {
   heroSlides?: HeroSlide[];
   featuredVideos?: FeaturedVideo[];
   links: UsefulLink[];
+  adminLoadedLive?: boolean;
   onRefreshData: (force?: boolean) => void;
   galleryCount?: number;
   newsCount?: number;
@@ -106,6 +109,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   leadership,
   heroSlides = [],
   featuredVideos = [],
+  adminLoadedLive = false,
   onRefreshData,
   galleryCount,
   newsCount,
@@ -135,7 +139,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [unreadCount, setUnreadCount] = useState(0);
   const hasRefreshedOnOpenRef = useRef(false);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('hero');
+  const [activeTab, setActiveTab] = useState<AdminTab>(PUBLIC_STATIC_MODE ? 'messages' : 'hero');
 
   // Toast & confirmation modal
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -200,6 +204,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       hasRefreshedOnOpenRef.current = false;
       return;
     }
+    // In static mode, do not read all 7 public collections when opening Inquiries only.
+    if (PUBLIC_STATIC_MODE && activeTab === 'messages') {
+      return;
+    }
     if (
       isAuthenticated &&
       auth.currentUser?.emailVerified &&
@@ -210,7 +218,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       onRefreshData(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isAuthenticated]);
+  }, [isOpen, isAuthenticated, activeTab]);
 
   if (!isOpen) return null;
 
@@ -307,6 +315,42 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     });
   };
 
+  const handleExportStaticSnapshot = () => {
+    if (PUBLIC_STATIC_MODE && !adminLoadedLive) {
+      if (!hasRefreshedOnOpenRef.current) {
+        hasRefreshedOnOpenRef.current = true;
+        onRefreshData(false);
+      }
+      showToast('Loading live Firestore content first — click Export Static JSON again once loaded.', 'error');
+      return;
+    }
+    try {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        news,
+        jobs,
+        banners,
+        gallery,
+        leadership,
+        heroSlides,
+        featuredVideos,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'staticSnapshot.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded staticSnapshot.json — place it in src/data/staticSnapshot.json to update public pages.');
+    } catch (err) {
+      console.error('Snapshot export failed:', err);
+      showToast('Could not export static snapshot.', 'error');
+    }
+  };
+
   const tabClass = (tab: AdminTab) =>
     `flex items-center space-x-2 px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap ${
       activeTab === tab
@@ -396,6 +440,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <>
                 <button
                   type="button"
+                  onClick={handleExportStaticSnapshot}
+                  className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20"
+                  title="Download current loaded content as src/data/staticSnapshot.json"
+                >
+                  <Download className="w-4 h-4" />
+                  <span className="hidden lg:inline">Export Static JSON</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setShowCloudinaryConfig(!showCloudinaryConfig)}
                   className={`flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
                     cloudinaryConfig.cloudName
@@ -475,6 +528,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         ) : (
           <div className="space-y-6">
+            {PUBLIC_STATIC_MODE && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-medium">
+                <strong>Static Surge Mode is ON:</strong> Public visitors cause zero Firestore reads or writes. To publish live edits from the content tabs publicly, click <strong>Export Static JSON</strong> and replace <code>src/data/staticSnapshot.json</code> (or set <code>PUBLIC_STATIC_MODE = false</code> in <code>src/config/dataMode.ts</code>).
+              </div>
+            )}
             {uploadingStatus && (
               <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center space-x-2">
                 <Loader2 className="w-4 h-4 animate-spin" />

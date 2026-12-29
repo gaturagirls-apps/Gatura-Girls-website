@@ -9,6 +9,8 @@ import {
   featuredVideosService,
 } from '../services/firebaseService';
 import { QueryDocumentSnapshot, DocumentData } from '../firebase';
+import { PUBLIC_STATIC_MODE } from '../config/dataMode';
+import { STATIC_PUBLIC_DATA } from '../data/localFallback';
 import {
   NewsItem,
   JobPosting,
@@ -148,7 +150,18 @@ function saveCachedCounts(counts: CountsState) {
   }
 }
 
-function loadAllFromCache(): AppData {
+function loadInitialData(): AppData {
+  if (PUBLIC_STATIC_MODE) {
+    return {
+      news: STATIC_PUBLIC_DATA.news,
+      jobs: STATIC_PUBLIC_DATA.jobs,
+      banners: STATIC_PUBLIC_DATA.banners,
+      gallery: STATIC_PUBLIC_DATA.gallery,
+      leadership: STATIC_PUBLIC_DATA.leadership,
+      heroSlides: STATIC_PUBLIC_DATA.heroSlides,
+      featuredVideos: STATIC_PUBLIC_DATA.featuredVideos,
+    };
+  }
   return {
     news: loadCacheData('news'),
     jobs: loadCacheData('jobs'),
@@ -160,24 +173,35 @@ function loadAllFromCache(): AppData {
   };
 }
 
+function loadInitialCounts() {
+  if (PUBLIC_STATIC_MODE) {
+    return {
+      news: STATIC_PUBLIC_DATA.news.length,
+      jobs: STATIC_PUBLIC_DATA.jobs.length,
+      gallery: STATIC_PUBLIC_DATA.gallery.length,
+      galleryByCategory: { All: STATIC_PUBLIC_DATA.gallery.length } as Record<string, number>,
+    };
+  }
+  const cached = loadCachedCounts();
+  return {
+    news: cached.news,
+    jobs: cached.jobs,
+    gallery: cached.gallery,
+    galleryByCategory: cached.galleryByCategory,
+  };
+}
+
 export function useAppData() {
-  const [data, setData] = useState<AppData>(() => loadAllFromCache());
+  const [data, setData] = useState<AppData>(() => loadInitialData());
   const [counts, setCounts] = useState<{
     news: number | null;
     jobs: number | null;
     gallery: number | null;
     galleryByCategory: Record<string, number>;
-  }>(() => {
-    const cached = loadCachedCounts();
-    return {
-      news: cached.news,
-      jobs: cached.jobs,
-      gallery: cached.gallery,
-      galleryByCategory: cached.galleryByCategory,
-    };
-  });
+  }>(() => loadInitialCounts());
   const [offlineWarning, setOfflineWarning] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [adminLoadedLive, setAdminLoadedLive] = useState(false);
 
   // Server-side pagination state
   const [galleryCategory, setGalleryCategory] = useState<string>('All');
@@ -196,6 +220,7 @@ export function useAppData() {
 
   const galleryCategoryRef = useRef(galleryCategory);
   const newsCategoryRef = useRef(newsCategory);
+  const inFlightRef = useRef(false);
   galleryCategoryRef.current = galleryCategory;
   newsCategoryRef.current = newsCategory;
 
@@ -206,7 +231,9 @@ export function useAppData() {
 
   const refreshData = useCallback(async (force: boolean = false) => {
     if (!force && inBackoff()) return;
+    if (inFlightRef.current) return;
 
+    inFlightRef.current = true;
     setIsRefreshing(true);
     setOfflineWarning(false);
 
@@ -401,12 +428,15 @@ export function useAppData() {
       if (hadError) {
         startBackoff();
         setOfflineWarning(true);
+      } else {
+        setAdminLoadedLive(true);
       }
     } catch (error) {
       console.error('Failed to fetch from Firestore:', error);
       startBackoff();
       setOfflineWarning(true);
     } finally {
+      inFlightRef.current = false;
       setIsRefreshing(false);
     }
   }, []);
@@ -417,11 +447,14 @@ export function useAppData() {
     } catch {
       // ignore
     }
+    // In static mode, public visitors trigger zero Firestore reads or writes.
+    if (PUBLIC_STATIC_MODE) return;
     refreshData(false);
   }, [refreshData]);
 
   const handleGalleryCategoryChange = useCallback(async (category: string) => {
     setGalleryCategory(category);
+    if (PUBLIC_STATIC_MODE && !adminLoadedLive) return;
     setLoadingMoreGallery(true);
     try {
       const page = await galleryService.fetchPage<GalleryItem>({
@@ -440,9 +473,10 @@ export function useAppData() {
     } finally {
       setLoadingMoreGallery(false);
     }
-  }, []);
+  }, [adminLoadedLive]);
 
   const loadMoreGallery = useCallback(async () => {
+    if (PUBLIC_STATIC_MODE && !adminLoadedLive) return;
     if (!galleryHasMore || !galleryCursor || loadingMoreGallery) return;
     setLoadingMoreGallery(true);
     try {
@@ -462,10 +496,11 @@ export function useAppData() {
     } finally {
       setLoadingMoreGallery(false);
     }
-  }, [galleryHasMore, galleryCursor, loadingMoreGallery]);
+  }, [adminLoadedLive, galleryHasMore, galleryCursor, loadingMoreGallery]);
 
   const handleNewsCategoryChange = useCallback(async (category: string) => {
     setNewsCategory(category);
+    if (PUBLIC_STATIC_MODE && !adminLoadedLive) return;
     setLoadingMoreNews(true);
     try {
       const page = await newsService.fetchPage<NewsItem>({
@@ -484,9 +519,10 @@ export function useAppData() {
     } finally {
       setLoadingMoreNews(false);
     }
-  }, []);
+  }, [adminLoadedLive]);
 
   const loadMoreNews = useCallback(async () => {
+    if (PUBLIC_STATIC_MODE && !adminLoadedLive) return;
     if (!newsHasMore || !newsCursor || loadingMoreNews) return;
     setLoadingMoreNews(true);
     try {
@@ -506,9 +542,10 @@ export function useAppData() {
     } finally {
       setLoadingMoreNews(false);
     }
-  }, [newsHasMore, newsCursor, loadingMoreNews]);
+  }, [adminLoadedLive, newsHasMore, newsCursor, loadingMoreNews]);
 
   const loadMoreJobs = useCallback(async () => {
+    if (PUBLIC_STATIC_MODE && !adminLoadedLive) return;
     if (!jobsHasMore || !jobsCursor || loadingMoreJobs) return;
     setLoadingMoreJobs(true);
     try {
@@ -526,7 +563,7 @@ export function useAppData() {
     } finally {
       setLoadingMoreJobs(false);
     }
-  }, [jobsHasMore, jobsCursor, loadingMoreJobs]);
+  }, [adminLoadedLive, jobsHasMore, jobsCursor, loadingMoreJobs]);
 
   const updateCollection = useCallback(
     <K extends keyof AppData>(key: K, newData: AppData[K] | ((prev: AppData[K]) => AppData[K])) => {
@@ -561,6 +598,7 @@ export function useAppData() {
     onLoadMoreJobs: loadMoreJobs,
     offlineWarning,
     isRefreshing,
+    adminLoadedLive,
     refreshData,
     updateCollection,
   };

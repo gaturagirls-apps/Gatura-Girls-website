@@ -68,6 +68,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
   const [copiedRef, setCopiedRef] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [deliveryFailed, setDeliveryFailed] = useState(false);
 
   useEffect(() => {
     if (!prefill) return;
@@ -97,6 +98,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
   const handleChannelSelect = (channel: EnquiryChannel) => {
     setFormData((prev) => ({ ...prev, preferredChannel: channel }));
     setError(null);
+    setDeliveryFailed(false);
   };
 
   const handleCopyReference = async () => {
@@ -172,6 +174,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
     const referenceCode = generateReferenceCode();
     setSubmitting(true);
     setError(null);
+    setDeliveryFailed(false);
 
     try {
       await messagesService.create({
@@ -211,8 +214,16 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
       });
     } catch (err) {
       console.error('Error sending enquiry:', err);
+      const raw = String(err instanceof Error ? err.message : err || '').toLowerCase();
+      const isQuota =
+        raw.includes('resource-exhausted') ||
+        raw.includes('quota') ||
+        raw.includes('free daily');
+      setDeliveryFailed(true);
       setError(
-        `We could not deliver your enquiry right now. Please try again shortly, call ${SCHOOL_PHONE_DISPLAY}, or email ${SCHOOL_EMAIL} directly.`
+        isQuota
+          ? `Our online enquiry box has reached its free daily limit right now. Please call ${SCHOOL_PHONE_DISPLAY}, send your message via WhatsApp below, or email ${SCHOOL_EMAIL}.`
+          : `We could not deliver your enquiry online right now. Please call ${SCHOOL_PHONE_DISPLAY}, send it via WhatsApp below, or email ${SCHOOL_EMAIL} directly.`
       );
     } finally {
       setSubmitting(false);
@@ -489,10 +500,20 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                   </div>
 
                   {error && (
-                    <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold space-y-2.5">
+                    <div
+                      role="alert"
+                      className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold space-y-2.5"
+                    >
                       <p>{error}</p>
-                      {formData.message.trim() && (
+                      {(deliveryFailed || formData.message.trim()) && (
                         <div className="flex flex-wrap gap-2">
+                          <a
+                            href={`tel:+${SCHOOL_PHONE_RAW}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-red-300 dark:border-red-500/40 text-red-800 dark:text-red-200 font-bold px-3 py-1.5 text-[11px]"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>Call {SCHOOL_PHONE_DISPLAY}</span>
+                          </a>
                           <a
                             href={buildParentWhatsAppUrl({
                               referenceCode: 'WEB-DIRECT',
@@ -501,21 +522,23 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                               subject: formData.subject,
                               studentName: formData.studentName.trim(),
                               studentGrade: formData.studentGrade.trim(),
-                              message: formData.message.trim(),
+                              message:
+                                formData.message.trim() ||
+                                'Hello St. Teresa Gatura Girls Senior School, I would like to make an enquiry.',
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] hover:bg-[#1fb858] text-slate-950 font-bold px-3 py-1.5 text-[11px]"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
-                            <span>Send via WhatsApp instead</span>
+                            <span>Send via WhatsApp</span>
                           </a>
                           <a
-                            href={`tel:+${SCHOOL_PHONE_RAW}`}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-red-300 dark:border-red-500/40 text-red-800 dark:text-red-200 font-bold px-3 py-1.5 text-[11px]"
+                            href={`mailto:${SCHOOL_EMAIL}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold px-3 py-1.5 text-[11px]"
                           >
-                            <Phone className="w-3.5 h-3.5" />
-                            <span>Call {SCHOOL_PHONE_DISPLAY}</span>
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>{SCHOOL_EMAIL}</span>
                           </a>
                         </div>
                       )}
