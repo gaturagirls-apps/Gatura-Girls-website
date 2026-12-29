@@ -84,32 +84,24 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  // Transparent over the dark hero, solid ivory/forest once scrolled
-  const onHero = !scrolled && !mobileMenuOpen;
-
   const getLinkClasses = (isActive: boolean) => {
     const base =
       'relative whitespace-nowrap px-2.5 xl:px-3.5 py-2 text-[13px] font-medium tracking-wide transition-colors duration-300 after:absolute after:inset-x-2.5 xl:after:inset-x-3.5 after:-bottom-0.5 after:h-px after:origin-left after:bg-gold-500 after:transition-transform after:duration-500 after:ease-out';
-    const tone = onHero
-      ? 'text-white/75 hover:text-white'
-      : 'text-[#3d382f] hover:text-forest-700 dark:text-[#cfc9bc] dark:hover:text-white';
+    const tone = 'text-white/90 hover:text-white';
     const underline = isActive ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100';
-    const activeTone = isActive ? (onHero ? '!text-white' : '!text-forest-700 dark:!text-gold-300') : '';
+    const activeTone = isActive ? '!text-white' : '';
     return `${base} ${tone} ${activeTone} ${underline}`;
   };
 
-  const iconButtonClasses = `p-2.5 rounded-full border transition-all duration-300 hover:-translate-y-0.5 ${
-    onHero
-      ? 'border-white/20 text-white hover:bg-white/10'
-      : 'border-[#e5dfd2] text-[#14120f] hover:bg-forest-700/5 dark:border-slate-700 dark:text-[#f3f0e9] dark:hover:bg-white/5'
-  }`;
+  const iconButtonClasses =
+    'p-2.5 rounded-full border border-white/25 text-white hover:bg-white/10 transition-all duration-300 hover:-translate-y-0.5';
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
+      className={`site-nav transition-all duration-500 ${
         scrolled || mobileMenuOpen
-          ? 'bg-[#faf7f2]/88 dark:bg-[#09130f]/88 border-b border-transparent dark:border-white/[0.08] backdrop-blur-xl shadow-[0_8px_30px_-18px_rgba(18,51,37,0.45)] dark:shadow-[0_12px_32px_-16px_rgba(0,0,0,0.8)] py-3'
-          : 'bg-transparent py-5'
+          ? 'border-b border-white/10 shadow-[0_8px_30px_-18px_rgba(0,0,0,0.65)] py-3'
+          : 'py-5'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -137,18 +129,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="h-12 w-auto drop-shadow-[0_4px_10px_rgba(0,0,0,0.35)] transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-3"
             />
             <div className="flex flex-col leading-tight">
-              <span
-                className={`font-display text-lg font-semibold tracking-tight transition-colors duration-300 ${
-                  onHero ? 'text-white' : 'text-[#14120f] dark:text-[#f6f2ea]'
-                }`}
-              >
+              <span className="font-display text-lg font-semibold tracking-tight text-white transition-colors duration-300">
                 St. Teresa Gatura Girls
               </span>
-              <span
-                className={`hidden sm:block text-[10px] font-semibold uppercase tracking-[0.2em] transition-colors duration-300 ${
-                  onHero ? 'text-gold-300' : 'text-forest-600 dark:text-gold-400'
-                }`}
-              >
+              <span className="hidden sm:block text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-300 transition-colors duration-300">
                 Senior School · Est. 1976
               </span>
             </div>
@@ -175,7 +159,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0">
             <a
               href="#contact"
-              className="group hidden xl:inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gold-500 hover:bg-gold-400 text-forest-950 font-semibold text-sm shadow-lg shadow-gold-500/25 transition-all duration-300 hover:-translate-y-0.5"
+              className="group hidden xl:inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gold-500 hover:bg-gold-400 !text-forest-950 font-semibold text-sm shadow-lg shadow-gold-500/25 transition-all duration-300 hover:-translate-y-0.5"
             >
               <PhoneCall className="w-4 h-4 transition-transform duration-300 group-hover:rotate-12" />
               <span>Contact Us</span>
@@ -213,7 +197,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
-              className="p-2.5 rounded-full bg-gold-500 text-forest-950 shadow-lg shadow-gold-500/25 transition-transform duration-300 hover:scale-105"
+              className="p-2.5 rounded-full bg-gold-500 !text-forest-950 shadow-lg shadow-gold-500/25 transition-transform duration-300 hover:scale-105"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -236,8 +220,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center justify-between w-full px-4 py-3 rounded-2xl text-left font-medium transition-colors ${
                       isActive
-                        ? 'bg-forest-700 text-white'
-                        : 'hover:bg-forest-700/5 dark:hover:bg-white/5'
+                        ? 'bg-forest-700 !text-white'
+                        : '!text-[#14120f] dark:!text-[#f3f0e9] hover:bg-forest-700/5 dark:hover:bg-white/5'
                     }`}
                   >
                     <span>{link.label}</span>
@@ -251,7 +235,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <a
                 href="#contact"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-gold-500 text-forest-950 font-semibold shadow-lg shadow-gold-500/20"
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-full bg-gold-500 !text-forest-950 font-semibold shadow-lg shadow-gold-500/20"
               >
                 <PhoneCall className="w-4 h-4" />
                 <span>Contact Administration</span>
@@ -263,7 +247,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onOpenAdmin();
                 }}
                 aria-label="Admin portal login"
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-full border border-[#e5dfd2] dark:border-slate-700 text-sm font-medium hover:bg-forest-700/5 dark:hover:bg-white/5"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-full border border-[#e5dfd2] dark:border-slate-700 text-sm font-medium !text-[#14120f] dark:!text-[#f3f0e9] hover:bg-forest-700/5 dark:hover:bg-white/5"
               >
                 <ShieldCheck className="w-4 h-4 text-forest-600 dark:text-gold-400" />
                 <span>Admin Portal Login</span>

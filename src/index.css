@@ -245,6 +245,46 @@ a:focus-visible,
     linear-gradient(165deg, #164833 0%, #0f3022 48%, #091811 100%);
 }
 
+.skirt-bg {
+  background-color: #f1f0e8;
+  background-image:
+    /* soft fold shading, kept light so it stays sharp */
+    repeating-linear-gradient(100deg,
+      rgba(0,0,0,.16) 0px, rgba(0,0,0,0) 40px,
+      rgba(255,255,255,.14) 90px, rgba(0,0,0,0) 140px,
+      rgba(0,0,0,.10) 200px, rgba(0,0,0,0) 260px),
+    /* thin dark pinstripes */
+    repeating-linear-gradient(90deg,
+      transparent 0 110px, rgba(39,51,46,.85) 110px 111.5px,
+      transparent 111.5px 120px, rgba(39,51,46,.85) 120px 121.5px,
+      transparent 121.5px 160px),
+    repeating-linear-gradient(0deg,
+      transparent 0 110px, rgba(39,51,46,.85) 110px 111.5px,
+      transparent 111.5px 120px, rgba(39,51,46,.85) 120px 121.5px,
+      transparent 121.5px 160px),
+    /* wide green blocks; overlaps turn deep green */
+    repeating-linear-gradient(90deg,
+      rgba(28,110,80,.55) 0 80px, transparent 80px 160px),
+    repeating-linear-gradient(0deg,
+      rgba(28,110,80,.55) 0 80px, transparent 80px 160px);
+}
+
+/* Navigation: always readable, even at the very top */
+.site-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: rgba(15, 74, 53, 0.95);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+}
+.site-nav a,
+.site-nav button {
+  color: #ffffff;
+}
+
 /* The green-and-white check of the school uniform, as a quiet texture */
 .gingham {
   background-image:

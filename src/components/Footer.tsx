@@ -6,6 +6,7 @@ import {
   ShieldCheck,
   ArrowUp
 } from 'lucide-react';
+import { WavySkirtBg } from './WavySkirtBg';
 
 interface FooterProps {
   onOpenAdmin: () => void;
@@ -26,11 +27,12 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
   };
 
   return (
-    <footer className="relative isolate overflow-hidden bg-forest-900 dark:bg-[#060e0b] text-white pt-20 pb-10">
-      <div aria-hidden="true" className="gingham pointer-events-none absolute inset-0 -z-10 opacity-60 [transform:scaleY(-1)]" />
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
+    <footer className="skirt-bg relative isolate overflow-hidden text-white py-10 sm:py-16">
+      <WavySkirtBg phase={2.1} />
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold-500/70 to-transparent" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="rounded-2xl sm:rounded-3xl bg-[#0f4a35] p-6 sm:p-10 lg:p-12 shadow-2xl space-y-10 sm:space-y-12">
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-12">
 
@@ -123,7 +125,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
         </div>
 
         {/* Official School Sponsor lockup */}
-        <div className="flex flex-col sm:flex-row items-center gap-5 rounded-2xl border border-white/15 bg-white/[0.04] dark:bg-white/[0.03] px-6 py-5 backdrop-blur-sm">
+        <div className="flex flex-col sm:flex-row items-center gap-5 rounded-2xl bg-forest-950/50 ring-1 ring-white/15 px-5 sm:px-6 py-5">
           <div className="shrink-0 rounded-xl bg-white p-2 shadow-lg ring-1 ring-gold-400/40">
             <img
               src="/assets/aistudio/Gemini_Generated_Image_f9a885c9d880ab78_eb0c17ce.png"
@@ -162,6 +164,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
           </div>
         </div>
 
+        </div>
       </div>
     </footer>
   );
