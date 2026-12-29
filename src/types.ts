@@ -179,7 +179,7 @@ export interface WeatherData {
   weatherCode?: number;
 }
 
-export type PathwayName = 'STEM' | 'SOCIAL SCIENCES';
+export type PathwayName = 'STEM' | 'SOCIAL SCIENCES' | 'ARTS & SPORTS SCIENCE';
 
 export interface ApprovedCombination {
   pathway: PathwayName;

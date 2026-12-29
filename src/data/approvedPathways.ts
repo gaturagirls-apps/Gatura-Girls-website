@@ -38,6 +38,18 @@ export const PATHWAY_METADATA: Record<PathwayName, PathwayMeta> = {
     badgeBg: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
     tracks: ['ALL TRACKS', 'HUMANITIES & BUSINESS STUDIES', 'LANGUAGES & LITERATURE'],
   },
+  'ARTS & SPORTS SCIENCE': {
+    id: 'ARTS & SPORTS SCIENCE',
+    shortName: 'Arts & Sports Science',
+    tagline: 'Sports, Theatre, Film & Media Technology',
+    description: 'Nurturing athletic excellence, creative expression, performing arts, and digital storytelling through practical sports and media training.',
+    mathematics: 'Essential Mathematics',
+    color: '#d97706', // amber-600
+    accentBg: 'bg-amber-500/10 dark:bg-amber-500/15',
+    borderColor: 'border-amber-500/30 dark:border-amber-500/40',
+    badgeBg: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
+    tracks: ['ALL TRACKS', 'SPORTS'],
+  },
 };
 
 // Compulsory for every learner. Mathematics is taken at the level of the chosen pathway.
@@ -490,4 +502,38 @@ export const APPROVED_COMBINATIONS: ApprovedCombination[] = [
     status: 'Approved',
     recommendedCareers: 'Human Rights Advocacy, Environmental Writing, Cultural Anthropology, International Aid'
   },
+
+  // =========================================================================
+  // Arts & Sports Science Combinations (3 Approved Combinations)
+  // =========================================================================
+  {
+    pathway: 'ARTS & SPORTS SCIENCE',
+    track: 'SPORTS',
+    subjects: ['French', 'Sports & Recreation', 'Theatre & Film'],
+    code: 'AS2034',
+    status: 'Approved',
+    recommendedCareers: 'International Sports Management, Bilingual Broadcasting, Performing Arts, Film Production, Cultural Diplomacy'
+  },
+  {
+    pathway: 'ARTS & SPORTS SCIENCE',
+    track: 'SPORTS',
+    subjects: ['General Science', 'Sports & Recreation', 'Theatre & Film'],
+    code: 'AS2038',
+    status: 'Approved',
+    recommendedCareers: 'Sports Science & Coaching, Exercise Physiology, Stage & Film Production, Physical Education, Event Management'
+  },
+  {
+    pathway: 'ARTS & SPORTS SCIENCE',
+    track: 'SPORTS',
+    subjects: ['Media Technology', 'Sports & Recreation', 'Theatre & Film'],
+    code: 'AS2036',
+    status: 'Approved',
+    recommendedCareers: 'Sports Journalism & Broadcasting, Film & Video Editing, Digital Media Production, Creative Directing, Sound & Lighting'
+  },
 ];
+
+// Deduplicated sorted list of all elective subjects offered across the 3 pathways
+export const ALL_PATHWAY_SUBJECTS: string[] = Array.from(
+  new Set(APPROVED_COMBINATIONS.flatMap((combo) => combo.subjects))
+).sort((a, b) => a.localeCompare(b));
+

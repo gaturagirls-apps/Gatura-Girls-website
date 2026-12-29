@@ -19,7 +19,7 @@ interface HeroProps {
 }
 
 const CREDENTIALS = [
-  'STEM & Social Sciences',
+  '3 Approved CBC Pathways',
   '100% Transition Rate',
   'Christian Character'
 ];

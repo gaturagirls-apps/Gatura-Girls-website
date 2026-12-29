@@ -84,7 +84,7 @@ export const QuickStats: React.FC = () => {
     {
       label: 'Approved CBC Combinations',
       value: `${APPROVED_COMBINATIONS.length} Approved`,
-      description: 'Across the STEM & Social Sciences pathways',
+      description: 'Across STEM, Social Sciences & Arts & Sports Science',
       icon: BookOpenCheck
     },
     {
