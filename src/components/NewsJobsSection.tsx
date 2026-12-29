@@ -5,7 +5,6 @@ import {
   Newspaper, 
   Briefcase, 
   Calendar, 
-  Download, 
   ArrowRight, 
   FileText, 
   Search, 
@@ -48,7 +47,7 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
   loadingMoreJobs = false,
   onLoadMoreJobs,
 }) => {
-  const [activeTab, setActiveTab] = useState<'news' | 'jobs' | 'downloads'>('news');
+  const [activeTab, setActiveTab] = useState<'news' | 'jobs'>('news');
   const [localNewsCategory, setLocalNewsCategory] = useState<string>('All');
   const [newsSearch, setNewsSearch] = useState('');
   const [activeNewsModal, setActiveNewsModal] = useState<NewsItem | null>(null);
@@ -117,18 +116,6 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
             >
               <Briefcase className="w-4 h-4" />
               <span>Careers ({displayJobsCount})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('downloads')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === 'downloads'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-800 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Download className="w-4 h-4" />
-              <span>Downloads</span>
             </button>
           </div>
         </div>
@@ -328,45 +315,6 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
                 </button>
               </div>
             )}
-          </div>
-        )}
-
-        {/* TAB 3: DOWNLOADS & CIRCULARS */}
-        {activeTab === 'downloads' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {links.map((link) => (
-              <div
-                key={link.id}
-                className="p-6 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 shadow-sm flex items-center justify-between hover:border-emerald-500/50 transition-all group"
-              >
-                <div className="flex items-center space-x-4">
-                  <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 group-hover:scale-110 transition-transform">
-                    <FileText className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">
-                      {link.category}
-                    </span>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                      {link.title}
-                    </h4>
-                  </div>
-                </div>
-
-                <a
-                  href={link.url}
-                  onClick={(e) => {
-                    if (link.url === '#') {
-                      e.preventDefault();
-                      alert('Document preview: Downloading official PDF circular from St. Teresa Gatura Girls.');
-                    }
-                  }}
-                  className="p-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-600 dark:text-emerald-300 hover:text-slate-950 transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                </a>
-              </div>
-            ))}
           </div>
         )}
 
