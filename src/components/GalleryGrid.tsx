@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { GalleryItem } from '../types';
 import { Image as ImageIcon, Maximize2, X, ChevronLeft, ChevronRight, Filter, ChevronDown } from 'lucide-react';
 
@@ -80,6 +80,22 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      else if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % displayedItems.length));
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + displayedItems.length) % displayedItems.length
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, displayedItems.length]);
+
   return (
     <section id="gallery" className="surface-alt py-24 relative overflow-hidden transition-colors">
       
@@ -143,9 +159,11 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
         {displayedItems.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {displayedItems.map((item, idx) => (
-              <div 
+              <button
                 key={item.id}
-                className="group relative rounded-2xl overflow-hidden aspect-[4/3] cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-1 bg-slate-200 dark:bg-slate-800"
+                type="button"
+                aria-label={`Open photo: ${item.title}`}
+                className="group relative text-left rounded-2xl overflow-hidden aspect-[4/3] cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-1 bg-slate-200 dark:bg-slate-800 w-full"
                 onClick={() => openLightbox(idx)}
               >
                 <img
@@ -155,20 +173,20 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
                   alt={item.title}
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                 />
-                
+
                 {/* Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
                   <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/90 text-slate-950 text-[10px] font-bold uppercase tracking-wider mb-3 w-max">
                     {item.category}
                   </span>
-                  <h3 className="text-white font-bold text-xl mb-1 translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
+                  <h3 className="text-white font-bold text-xl mb-1 translate-y-4 group-hover:translate-y-0 group-focus-visible:translate-y-0 transition-transform duration-300">
                     {item.title}
                   </h3>
-                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center absolute top-4 right-4 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-100 hover:bg-emerald-500 hover:text-slate-950">
+                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center absolute top-4 right-4 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-300 delay-100">
                     <Maximize2 className="w-4 h-4" />
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         ) : (
@@ -201,24 +219,35 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
 
       {/* Lightbox Modal */}
       {lightboxIndex !== null && displayedItems[lightboxIndex] && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/95 backdrop-blur-xl">
-          <div className="absolute inset-0" onClick={closeLightbox} />
-          
-          <button 
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/95 backdrop-blur-xl"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Photo preview: ${displayedItems[lightboxIndex].title}`}
+        >
+          <div className="absolute inset-0" onClick={closeLightbox} aria-hidden="true" />
+
+          <button
+            type="button"
+            aria-label="Close photo preview"
             className="absolute top-6 right-6 p-3 rounded-full bg-white/10 hover:bg-red-500 text-white transition-colors z-10"
             onClick={closeLightbox}
           >
             <X className="w-6 h-6" />
           </button>
 
-          <button 
+          <button
+            type="button"
+            aria-label="Previous photo"
             className="absolute left-4 sm:left-10 p-3 rounded-full bg-white/10 hover:bg-emerald-500 text-white transition-colors z-10"
             onClick={(e) => { e.stopPropagation(); prevLightbox(); }}
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
 
-          <button 
+          <button
+            type="button"
+            aria-label="Next photo"
             className="absolute right-4 sm:right-10 p-3 rounded-full bg-white/10 hover:bg-emerald-500 text-white transition-colors z-10"
             onClick={(e) => { e.stopPropagation(); nextLightbox(); }}
           >

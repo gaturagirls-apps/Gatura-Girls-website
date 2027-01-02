@@ -412,9 +412,10 @@ html.is-loading .hero-arch-in {
 .dark input:not([type="checkbox"]):not([type="radio"]):focus-visible,
 .dark textarea:focus-visible,
 .dark select:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-color: rgb(236 206 124 / 65%);
-  box-shadow: 0 0 0 3px rgb(220 176 74 / 18%);
+  box-shadow: 0 0 0 3px rgb(220 176 74 / 22%);
 }
 
 .stat-card::before {
@@ -716,6 +717,43 @@ main button:not(:disabled):active {
 .animate-twinkle {
   animation: twinkle 3.2s ease-in-out infinite;
 }
+
+@keyframes splash-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes splash-orbit-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes splash-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes splash-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+
+.splash-orbit {
+  animation: splash-orbit 48s linear infinite;
+}
+
+.splash-orbit-rev {
+  animation: splash-orbit-rev 64s linear infinite;
+}
+
+.splash-rise {
+  animation: splash-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash-glow {
+  animation: splash-glow 4.5s ease-in-out infinite;
+}
+
 
 /* ------------------------------------------------------------------
    Accessibility: honour reduced-motion preferences

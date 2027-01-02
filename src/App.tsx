@@ -20,6 +20,7 @@ import { ContactForm, ContactPrefill } from './components/ContactForm';
 import { SchoolVideos } from './components/SchoolVideos';
 import { Footer } from './components/Footer';
 import { JourneyLoader } from './components/JourneyLoader';
+import { LegalModal, LegalTab } from './components/LegalModal';
 import { INITIAL_FAQS, INITIAL_LINKS } from './data/initialData';
 import { LOCAL_GALLERY, LOCAL_HERO_SLIDES } from './data/localFallback';
 import { FAQItem, UsefulLink } from './types';
@@ -75,6 +76,7 @@ export default function App() {
   
   const [activeSection, setActiveSection] = useState('hero');
   const [adminOpen, setAdminOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [warningDismissed, setWarningDismissed] = useState(false);
   const [contactPrefill, setContactPrefill] = useState<ContactPrefill | null>(null);
 
@@ -196,6 +198,13 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#FAF7F2] dark:bg-slate-950 text-[#14120F] dark:text-[#F3F0E9] transition-colors font-sans selection:bg-gold-400/40">
       
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[250] focus:px-4 focus:py-2.5 focus:rounded-full focus:bg-gold-500 focus:text-forest-950 focus:font-bold focus:text-sm focus:shadow-xl"
+      >
+        Skip to main content
+      </a>
+
       <JourneyLoader />
 
       {!PUBLIC_STATIC_MODE && offlineWarning && !warningDismissed && !adminOpen && (
@@ -225,7 +234,7 @@ export default function App() {
       />
 
       {/* Main Content Flow */}
-      <main>
+      <main id="main-content">
         {/* 1. Hero Section */}
         <Hero
           slides={heroSlides.length > 0 ? heroSlides : LOCAL_HERO_SLIDES}
@@ -289,12 +298,23 @@ export default function App() {
         />
 
         {/* 11. Contact Us & Instant Form */}
-        <ContactForm prefill={contactPrefill} />
+        <ContactForm
+          prefill={contactPrefill}
+          onOpenPrivacy={() => setLegalTab('privacy')}
+        />
       </main>
 
       {/* Footer */}
       <Footer
         onOpenAdmin={() => setAdminOpen(true)}
+        onOpenLegal={(tab) => setLegalTab(tab)}
+      />
+
+      {/* Legal Notices Modal */}
+      <LegalModal
+        activeTab={legalTab}
+        onChangeTab={setLegalTab}
+        onClose={() => setLegalTab(null)}
       />
 
       {/* Quick Floating WhatsApp Button (hidden while Admin Console is open) */}

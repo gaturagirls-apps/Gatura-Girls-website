@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NewsItem, JobPosting, UsefulLink } from '../types';
 import { SCHOOL_EMAIL } from '../utils/enquiries';
 import { 
@@ -51,6 +51,15 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
   const [localNewsCategory, setLocalNewsCategory] = useState<string>('All');
   const [newsSearch, setNewsSearch] = useState('');
   const [activeNewsModal, setActiveNewsModal] = useState<NewsItem | null>(null);
+
+  useEffect(() => {
+    if (!activeNewsModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveNewsModal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeNewsModal]);
 
   const selectedNewsCategory = onNewsCategoryChange && controlledNewsCategory ? controlledNewsCategory : localNewsCategory;
   const categories = ['All', 'Academics', 'Events', 'Sports', 'Announcements', 'CBC Updates'];
@@ -143,8 +152,10 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
               </div>
 
               <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <label htmlFor="news-search-input" className="sr-only">Search school announcements</label>
+                <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
+                  id="news-search-input"
                   type="text"
                   placeholder="Search announcements..."
                   value={newsSearch}
@@ -322,16 +333,24 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
 
       {/* News Full Detail Modal */}
       {activeNewsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-          <div className="max-w-2xl w-full bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-emerald-500/30 shadow-md space-y-6 max-h-[90vh] overflow-y-auto">
-            
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="news-modal-title"
+        >
+          <div className="absolute inset-0" onClick={() => setActiveNewsModal(null)} aria-hidden="true" />
+          <div className="relative z-10 max-w-2xl w-full bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-emerald-500/30 shadow-md space-y-6 max-h-[90vh] overflow-y-auto">
+
             <div className="flex items-center justify-between border-b border-slate-300 dark:border-slate-800 pb-4">
-              <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase">
+              <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase">
                 {activeNewsModal.category}
               </span>
               <button
+                type="button"
+                aria-label="Close announcement"
                 onClick={() => setActiveNewsModal(null)}
-                className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-white font-bold text-sm"
+                className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-sm"
               >
                 Close ✕
               </button>
@@ -350,7 +369,7 @@ export const NewsJobsSection: React.FC<NewsJobsSectionProps> = ({
                 <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>{activeNewsModal.date}</span>
               </div>
-              <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">
+              <h3 id="news-modal-title" className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">
                 {activeNewsModal.title}
               </h3>
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-light whitespace-pre-line">

@@ -46,12 +46,13 @@ export interface ContactPrefill {
 
 interface ContactFormProps {
   prefill?: ContactPrefill | null;
+  onOpenPrivacy?: () => void;
 }
 
 const CHANNEL_ORDER: EnquiryChannel[] = ['whatsapp', 'sms', 'call', 'email'];
 const COOLDOWN_SECONDS = 15;
 
-export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
+export const ContactForm: React.FC<ContactFormProps> = ({ prefill, onOpenPrivacy }) => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -63,6 +64,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
     message: '',
     website: '', // honeypot for automated bots
   });
+  const [privacyConsent, setPrivacyConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<SubmittedReceipt | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -179,6 +181,10 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
       setError('Please provide either your phone number or your email address.');
       return;
     }
+    if (!privacyConsent) {
+      setError('Please confirm the privacy consent box before submitting your enquiry.');
+      return;
+    }
 
     const referenceCode = generateReferenceCode();
     setSubmitting(true);
@@ -221,6 +227,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
         message: '',
         website: '',
       });
+      setPrivacyConsent(false);
     } catch (err) {
       console.error('Error sending enquiry:', err);
       const raw = String(err instanceof Error ? err.message : err || '').toLowerCase();
@@ -581,16 +588,21 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
 
                   {/* Preferred Reply Channel */}
                   <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <p id="reply-channel-label" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                       How would you like us to reply? *
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    </p>
+                    <div
+                      role="group"
+                      aria-labelledby="reply-channel-label"
+                      className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                    >
                       {CHANNEL_ORDER.map((channel) => {
                         const active = formData.preferredChannel === channel;
                         return (
                           <button
                             key={channel}
                             type="button"
+                            aria-pressed={active}
                             onClick={() => handleChannelSelect(channel)}
                             className={`flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
                               active
@@ -608,12 +620,14 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <label htmlFor="contact-name" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Parent / Sender Full Name *
                       </label>
                       <input
+                        id="contact-name"
                         type="text"
                         name="name"
+                        autoComplete="name"
                         required
                         maxLength={FIELD_LIMITS.messages.name}
                         value={formData.name}
@@ -624,12 +638,14 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <label htmlFor="contact-phone" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Phone Number {phoneRequired ? '*' : '(Optional)'}
                       </label>
                       <input
+                        id="contact-phone"
                         type="tel"
                         name="phone"
+                        autoComplete="tel"
                         required={phoneRequired}
                         maxLength={FIELD_LIMITS.messages.phone}
                         value={formData.phone}
@@ -642,12 +658,14 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <label htmlFor="contact-email" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Email Address {emailRequired ? '*' : '(Optional)'}
                       </label>
                       <input
+                        id="contact-email"
                         type="email"
                         name="email"
+                        autoComplete="email"
                         required={emailRequired}
                         maxLength={FIELD_LIMITS.messages.email}
                         value={formData.email}
@@ -658,10 +676,11 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <label htmlFor="contact-subject" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Enquiry Category
                       </label>
                       <select
+                        id="contact-subject"
                         name="subject"
                         value={formData.subject}
                         onChange={handleChange}
@@ -677,42 +696,49 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                   </div>
 
                   {/* Optional Learner Details */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80">
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center space-x-1">
-                        <User className="w-3 h-3" />
-                        <span>Student Name (Optional)</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="studentName"
-                        maxLength={FIELD_LIMITS.messages.studentName}
-                        value={formData.studentName}
-                        onChange={handleChange}
-                        placeholder="e.g. Mary Muthoni"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
-                      />
-                    </div>
+                  <div className="space-y-2.5 p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label htmlFor="contact-student-name" className="text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center space-x-1">
+                          <User className="w-3 h-3" />
+                          <span>Student Name (Optional)</span>
+                        </label>
+                        <input
+                          id="contact-student-name"
+                          type="text"
+                          name="studentName"
+                          maxLength={FIELD_LIMITS.messages.studentName}
+                          value={formData.studentName}
+                          onChange={handleChange}
+                          placeholder="e.g. Mary Muthoni"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
 
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Current Grade / Level (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        name="studentGrade"
-                        maxLength={FIELD_LIMITS.messages.studentGrade}
-                        value={formData.studentGrade}
-                        onChange={handleChange}
-                        placeholder="e.g. Grade 9 / Grade 10"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
-                      />
+                      <div className="space-y-1">
+                        <label htmlFor="contact-student-grade" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                          Current Grade / Level (Optional)
+                        </label>
+                        <input
+                          id="contact-student-grade"
+                          type="text"
+                          name="studentGrade"
+                          maxLength={FIELD_LIMITS.messages.studentGrade}
+                          value={formData.studentGrade}
+                          onChange={handleChange}
+                          placeholder="e.g. Grade 9 / Grade 10"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
                     </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Only share a student&rsquo;s details if you are the parent or legal guardian. Do not send sensitive ID numbers, M-Pesa PINs, or medical records here.
+                    </p>
                   </div>
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <label htmlFor="contact-message" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Message Content *
                       </label>
                       <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
@@ -720,6 +746,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                       </span>
                     </div>
                     <textarea
+                      id="contact-message"
                       name="message"
                       rows={4}
                       required
@@ -729,6 +756,35 @@ export const ContactForm: React.FC<ContactFormProps> = ({ prefill }) => {
                       placeholder="Write your detailed enquiry or question here..."
                       className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-emerald-500 resize-none"
                     />
+                  </div>
+
+                  {/* Data-Use Notice & Required Consent */}
+                  <div className="p-3.5 rounded-2xl bg-slate-100/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-2">
+                    <label
+                      htmlFor="contact-privacy-consent"
+                      className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300 cursor-pointer"
+                    >
+                      <input
+                        id="contact-privacy-consent"
+                        type="checkbox"
+                        required
+                        checked={privacyConsent}
+                        onChange={(e) => setPrivacyConsent(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-400 text-emerald-700 focus:ring-emerald-600 shrink-0"
+                      />
+                      <span>
+                        I consent to St. Teresa Gatura Girls Senior School storing and using this information solely to respond to my enquiry (stored securely in Cloud Firestore for authorised school staff only). If I included a student&rsquo;s details, I confirm I am the parent or legal guardian.{' '}
+                        {onOpenPrivacy && (
+                          <button
+                            type="button"
+                            onClick={onOpenPrivacy}
+                            className="font-bold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 hover:text-emerald-800 dark:hover:text-emerald-300"
+                          >
+                            Read Privacy Policy
+                          </button>
+                        )}
+                      </span>
+                    </label>
                   </div>
 
                   <button

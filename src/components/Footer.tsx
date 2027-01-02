@@ -7,9 +7,11 @@ import {
   ArrowUp
 } from 'lucide-react';
 import { WavySkirtBg } from './WavySkirtBg';
+import { LegalTab } from './LegalModal';
 
 interface FooterProps {
   onOpenAdmin: () => void;
+  onOpenLegal?: (tab: LegalTab) => void;
 }
 
 const QUICK_LINKS = [
@@ -21,7 +23,7 @@ const QUICK_LINKS = [
   { href: '#contact', label: 'Contact Administration' },
 ];
 
-export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
+export const Footer: React.FC<FooterProps> = ({ onOpenAdmin, onOpenLegal }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -164,14 +166,42 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdmin }) => {
         </div>
 
         {/* Bottom strip */}
-        <div className="flex flex-col items-center justify-between gap-4 text-xs font-medium text-white/85 sm:flex-row">
-          <p className="text-center sm:text-left">
-            © {new Date().getFullYear()} St. Teresa Gatura Girls Senior School. All Rights Reserved.
-          </p>
+        <div className="flex flex-col items-center justify-between gap-4 text-xs font-medium text-white/90 sm:flex-row">
+          <div className="text-center sm:text-left space-y-1.5">
+            <p>
+              © {new Date().getFullYear()} St. Teresa Gatura Girls Senior School. All Rights Reserved.
+            </p>
+            {onOpenLegal && (
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 text-[11px] text-white/85">
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('privacy')}
+                  className="underline-offset-2 hover:underline hover:text-gold-300 transition-colors"
+                >
+                  Privacy Policy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('terms')}
+                  className="underline-offset-2 hover:underline hover:text-gold-300 transition-colors"
+                >
+                  Terms of Service
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('cookies')}
+                  className="underline-offset-2 hover:underline hover:text-gold-300 transition-colors"
+                >
+                  Cookie &amp; Storage Notice
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center gap-4">
-            <span>MoE & KICD CBC Accredited</span>
+            <span>MoE &amp; KICD CBC Accredited</span>
             <button
+              type="button"
               onClick={scrollToTop}
               className="rounded-full border border-white/30 p-2.5 text-white transition-all duration-300 hover:-translate-y-1 hover:border-gold-400 hover:bg-gold-500 hover:text-forest-950"
               title="Back to Top"

@@ -314,9 +314,45 @@ export const WeatherLocation: React.FC = () => {
   const requestRef = useRef<AbortController | null>(null);
   const locationRequestRef = useRef<AbortController | null>(null);
 
+  const LOCATION_CACHE_KEY = 'st_teresa_gatura_location_v1';
+  const WEATHER_CACHE_KEY = 'st_teresa_gatura_weather_v1';
+  const LOCATION_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+  const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+  const readCache = <T,>(key: string, ttlMs: number): T | null => {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { savedAt?: number; data?: T };
+      if (!parsed?.savedAt || parsed.data === undefined) return null;
+      if (Date.now() - parsed.savedAt > ttlMs) return null;
+      return parsed.data;
+    } catch {
+      return null;
+    }
+  };
+
+  const writeCache = <T,>(key: string, data: T): void => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
+    } catch {
+      // Ignore storage quota or private-mode restrictions
+    }
+  };
+
   // Resolve the place name first. The returned coordinates are then reused by
   // the forecast and map, rather than maintaining a manually entered pin.
-  const resolveGaturaLocation = useCallback(async () => {
+  const resolveGaturaLocation = useCallback(async (force = false) => {
+    if (!force) {
+      const cached = readCache<GeocodedLocation>(LOCATION_CACHE_KEY, LOCATION_CACHE_TTL_MS);
+      if (cached) {
+        setLocation(cached);
+        setLocationError(null);
+        setLoadingLocation(false);
+        return;
+      }
+    }
+
     locationRequestRef.current?.abort();
     const controller = new AbortController();
     locationRequestRef.current = controller;
@@ -331,7 +367,7 @@ export const WeatherLocation: React.FC = () => {
       });
       const response = await fetch(
         `https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`,
-        { signal: controller.signal, cache: 'no-store' }
+        { signal: controller.signal }
       );
       if (!response.ok) throw new Error(`Location search returned HTTP ${response.status}`);
 
@@ -339,6 +375,7 @@ export const WeatherLocation: React.FC = () => {
       const match = selectGaturaLocation(data.results);
       if (controller.signal.aborted || locationRequestRef.current !== controller) return;
 
+      writeCache(LOCATION_CACHE_KEY, match);
       setLocation(match);
       setLocationError(null);
     } catch (error) {
@@ -365,8 +402,18 @@ export const WeatherLocation: React.FC = () => {
     };
   }, [resolveGaturaLocation]);
 
-  const fetchGaturaWeather = useCallback(async () => {
+  const fetchGaturaWeather = useCallback(async (force = false) => {
     if (!location) return;
+    if (!force) {
+      const cached = readCache<WeatherSnapshot>(WEATHER_CACHE_KEY, WEATHER_CACHE_TTL_MS);
+      if (cached) {
+        setWeather(cached);
+        setWeatherError(null);
+        setLoadingWeather(false);
+        return;
+      }
+    }
+
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -404,7 +451,6 @@ export const WeatherLocation: React.FC = () => {
 
       const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, {
         signal: controller.signal,
-        cache: 'no-store',
       });
       if (!response.ok) {
         throw new Error(`Weather service returned HTTP ${response.status}`);
@@ -517,6 +563,7 @@ export const WeatherLocation: React.FC = () => {
       };
 
       if (controller.signal.aborted || requestRef.current !== controller) return;
+      writeCache(WEATHER_CACHE_KEY, snapshot);
       setWeather(snapshot);
       setWeatherError(null);
     } catch (error) {
@@ -818,8 +865,8 @@ export const WeatherLocation: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        if (location) void fetchGaturaWeather();
-                        else void resolveGaturaLocation();
+                        if (location) void fetchGaturaWeather(true);
+                        else void resolveGaturaLocation(true);
                       }}
                       disabled={loadingWeather || loadingLocation}
                       aria-label={location ? 'Refresh weather forecast' : 'Search for Gatura again'}

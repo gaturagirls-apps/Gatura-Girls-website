@@ -34,6 +34,7 @@ import { GalleryTab } from './admin/GalleryTab';
 import { BannersTab } from './admin/BannersTab';
 import { NewsTab } from './admin/NewsTab';
 import { JobsTab } from './admin/JobsTab';
+import { TrafficTab } from './admin/TrafficTab';
 import {
   ShieldCheck,
   Lock,
@@ -53,6 +54,7 @@ import {
   Cloud,
   Trash2,
   Download,
+  BarChart3,
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -97,7 +99,8 @@ type AdminTab =
   | 'banners'
   | 'news'
   | 'jobs'
-  | 'messages';
+  | 'messages'
+  | 'traffic';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   isOpen,
@@ -672,6 +675,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('traffic')}
+                className={tabClass('traffic')}
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span>Traffic</span>
+              </button>
             </div>
 
             {/* Active Tab Body */}
@@ -760,6 +771,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onUnreadCountChange={setUnreadCount}
                 showToast={showToast}
                 onConfirmDelete={handleConfirmDeleteEnquiry}
+              />
+            )}
+            {activeTab === 'traffic' && (
+              <TrafficTab
+                unreadCount={unreadCount}
+                newsTotal={newsCount ?? news.length}
+                jobsTotal={jobsCount ?? jobs.length}
+                galleryTotal={galleryCount ?? gallery.length}
+                videosTotal={featuredVideos.length}
               />
             )}
           </div>

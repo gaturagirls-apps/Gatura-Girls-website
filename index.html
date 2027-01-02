@@ -138,16 +138,17 @@
     </script>
 
     <style>
-      html{background:#09130f}
+      html{background:#07140e}
       body{margin:0}
-      #boot{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1rem;color:#fff;font-family:Georgia,'Times New Roman',serif;text-align:center;background:radial-gradient(ellipse 75% 55% at 50% 42%,rgba(46,138,97,.32),transparent 70%),linear-gradient(180deg,#133d2b,#09130f)}
-      #boot img{height:5.5rem;width:auto;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45));animation:boot-pulse 1.8s ease-in-out infinite}
-      #boot p{margin:0;font:700 .6875rem/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#ecce7c}
-      #boot i{display:block;width:min(15rem,60vw);height:3px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
-      #boot i::after{content:"";display:block;width:40%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#dcb04a,#f6e5b4);animation:boot-slide 1.3s ease-in-out infinite}
-      @keyframes boot-pulse{50%{transform:scale(1.06)}}
-      @keyframes boot-slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-      @media (prefers-reduced-motion:reduce){#boot img,#boot i::after{animation:none}}
+      #boot{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem;color:#f8f5ee;font-family:'Fraunces',Georgia,'Times New Roman',serif;text-align:center;background:radial-gradient(ellipse 62% 48% at 50% 46%,rgba(34,118,82,.28),rgba(13,52,36,.14) 45%,transparent 76%),linear-gradient(180deg,#0b2218,#07140e 52%,#050d09)}
+      #boot-seal{position:relative;display:flex;align-items:center;justify-content:center;width:8.5rem;height:8.5rem;border-radius:999px;border:1px solid rgba(236,206,124,.28);background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.1),rgba(255,255,255,.015) 72%);box-shadow:0 0 60px rgba(220,176,74,.12)}
+      #boot-seal img{height:4.35rem;width:auto;filter:drop-shadow(0 10px 20px rgba(0,0,0,.5))}
+      #boot-title{margin:0;font:500 clamp(1.5rem,4vw,2rem)/1.12 'Fraunces',Georgia,serif;letter-spacing:-.02em;color:#f8f5ee}
+      #boot-sub{margin:-.75rem 0 0;font:600 .625rem/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.3em;text-transform:uppercase;color:rgba(236,206,124,.88)}
+      #boot i{display:block;width:min(14rem,62vw);height:1px;background:rgba(255,255,255,.12);overflow:hidden;position:relative;margin-top:.35rem}
+      #boot i::after{content:"";display:block;width:45%;height:100%;background:linear-gradient(90deg,transparent,#f6e4b2,#dcb04a,transparent);animation:boot-sweep 1.5s cubic-bezier(.4,0,.2,1) infinite}
+      @keyframes boot-sweep{from{transform:translateX(-100%)}to{transform:translateX(230%)}}
+      @media (prefers-reduced-motion:reduce){#boot i::after{animation:none;width:100%;transform:none}}
     </style>
     <link rel="preload" as="image" href="/logo.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -174,8 +175,9 @@
   <body>
     <div id="root">
       <div id="boot" role="status" aria-label="Loading St. Teresa Gatura Girls Senior School">
-        <img src="/logo.png" alt="" width="360" height="420" />
-        <p>Setting off for Gatura</p>
+        <div id="boot-seal"><img src="/logo.png" alt="" width="360" height="420" /></div>
+        <p id="boot-sub">Senior School · Est. 1976</p>
+        <p id="boot-title">St. Teresa Gatura Girls</p>
         <i></i>
         <div id="boot-help" hidden style="margin-top:.5rem;max-width:20rem;font:500 .8125rem/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:rgba(255,255,255,.88)">
           <p style="margin:0 0 .65rem;font:inherit;letter-spacing:0;text-transform:none;color:inherit">Taking longer than usual on this connection.</p>

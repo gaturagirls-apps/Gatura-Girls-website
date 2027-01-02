@@ -97,15 +97,21 @@ export const SchoolVideos: React.FC<SchoolVideosProps> = ({ videos, isLoading = 
                     <iframe
                       width="100%"
                       height="100%"
-                      src={`https://www.youtube.com/embed/${activeVideo.videoId}?autoplay=1`}
+                      src={`https://www.youtube-nocookie.com/embed/${activeVideo.videoId}?autoplay=1&rel=0`}
                       title={activeVideo.title}
+                      referrerPolicy="strict-origin-when-cross-origin"
                       frameBorder="0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                       className="w-full h-full"
                     />
                   ) : (
-                    <div className="relative w-full h-full group cursor-pointer" onClick={() => setIsPlaying(true)}>
+                    <button
+                      type="button"
+                      aria-label={`Play video: ${activeVideo.title}`}
+                      className="relative w-full h-full group cursor-pointer block text-left"
+                      onClick={() => setIsPlaying(true)}
+                    >
                       <img
                         src={activeVideo.thumbnailUrl || `https://img.youtube.com/vi/${activeVideo.videoId}/hqdefault.jpg`}
                         alt={activeVideo.title}
@@ -114,7 +120,7 @@ export const SchoolVideos: React.FC<SchoolVideosProps> = ({ videos, isLoading = 
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                      
+
                       {/* Compact Play Button Overlay */}
                       <div className="absolute inset-0 flex items-center justify-center">
                         <div className="w-14 h-14 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-sm shadow-red-600/40 group-hover:scale-110 transition-transform duration-300">
@@ -129,7 +135,7 @@ export const SchoolVideos: React.FC<SchoolVideosProps> = ({ videos, isLoading = 
                           <span>Featured</span>
                         </div>
                       )}
-                    </div>
+                    </button>
                   )}
                 </div>
 
@@ -171,19 +177,22 @@ export const SchoolVideos: React.FC<SchoolVideosProps> = ({ videos, isLoading = 
                   const isActive = activeVideo?.id === video.id;
                   const thumb = video.thumbnailUrl || `https://img.youtube.com/vi/${video.videoId}/hqdefault.jpg`;
                   return (
-                    <div
+                    <button
                       key={video.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      aria-label={`Play video: ${video.title}`}
                       onClick={() => handleSelectVideo(video)}
-                      className={`group cursor-pointer rounded-xl                       overflow-hidden border transition-all duration-200 bg-white dark:bg-slate-900 ${
-                        isActive 
-                          ? 'border-emerald-500 ring-2 ring-emerald-500/30' 
-                                                : 'border-[#E5DFD2] dark:border-slate-700 hover:border-emerald-500/50'
+                      className={`group cursor-pointer text-left w-full rounded-xl overflow-hidden border transition-all duration-200 bg-white dark:bg-slate-900 ${
+                        isActive
+                          ? 'border-emerald-500 ring-2 ring-emerald-500/30'
+                          : 'border-[#E5DFD2] dark:border-slate-700 hover:border-emerald-500/50'
                       }`}
                     >
                       <div className="relative aspect-video overflow-hidden bg-slate-200 dark:bg-slate-950">
                         <img
                           src={thumb}
-                          alt={video.title}
+                          alt=""
                           loading="lazy"
                           decoding="async"
                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -200,15 +209,15 @@ export const SchoolVideos: React.FC<SchoolVideosProps> = ({ videos, isLoading = 
                       </div>
 
                       <div className="p-2 space-y-0.5">
-                        <h5 className={`font-bold text-[11px] line-clamp-1 ${
-                          isActive 
-                            ? 'text-emerald-700 dark:text-emerald-400' 
+                        <span className={`block font-bold text-[11px] line-clamp-1 ${
+                          isActive
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-slate-800 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-400'
                         }`}>
                           {video.title}
-                        </h5>
+                        </span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

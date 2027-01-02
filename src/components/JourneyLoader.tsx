@@ -1,21 +1,25 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MapPin } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 /**
- * Clean, cloth-free opening route splash screen shown on every load and refresh:
- * Thika -> Blue Post -> Gatanga -> Kirwara -> Gatura.
+ * Refined, modern, cloth-free opening splash screen shown on every load and refresh.
+ * Features an architectural crest medallion with a smooth SVG progress ring,
+ * subtle orbital hairline geometry, Fraunces editorial typography, and a quiet
+ * 5-stop route readout (Thika -> Blue Post -> Gatanga -> Kirwara -> Gatura).
  *
- * Includes an independent wall-clock timeout failsafe and instant Skip handler
- * so visitors on throttled background tabs, WhatsApp in-app browsers, or slow
- * mobile networks can never get stuck on the splash screen.
+ * Includes independent wall-clock timeout failsafes, visibility recovery, and
+ * an instant Skip action so visitors never get stuck on slow networks or tabs.
  */
 
 const STOPS = ['Thika', 'Blue Post', 'Gatanga', 'Kirwara', 'Gatura'];
 
-const ROUTE_DURATION_MS = 1450;
-const HARD_CAP_MS = 2400;
-const FORCE_EXIT_MS = 3200;
-const EXIT_MS = 320;
+const ROUTE_DURATION_MS = 1650;
+const HARD_CAP_MS = 2500;
+const FORCE_EXIT_MS = 3300;
+const EXIT_MS = 420;
+
+const RING_RADIUS = 62;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,29 +77,30 @@ export const JourneyLoader: React.FC = () => {
 
     finishRef.current = finish;
 
-    // Ironclad wall-clock failsafe independent of requestAnimationFrame
+    // Wall-clock failsafe independent of requestAnimationFrame
     forceTimer = window.setTimeout(finish, FORCE_EXIT_MS);
 
     const tick = (now: number) => {
       if (finished || unmounted) return;
 
       const elapsed = Math.max(0, now - start);
-      const timeFrac = Math.min(elapsed / ROUTE_DURATION_MS, 1);
+      const linear = Math.min(elapsed / ROUTE_DURATION_MS, 1);
+      // Gentle ease-out curve so motion feels calm and intentional
+      const eased = 1 - Math.pow(1 - linear, 2.2);
       const ready = pageIsReady() || elapsed >= HARD_CAP_MS;
 
-      // Glide smoothly to 90% while loading, then snap through to Gatura once ready
-      const next = ready ? timeFrac : Math.min(timeFrac, 0.9);
+      const next = ready ? eased : Math.min(eased, 0.9);
       setProgress(next);
 
-      if (next >= 1 && ready) {
-        holdTimer = window.setTimeout(finish, 180);
+      if (linear >= 1 && ready) {
+        setProgress(1);
+        holdTimer = window.setTimeout(finish, 220);
         return;
       }
 
       raf = requestAnimationFrame(tick);
     };
 
-    // If a tab is backgrounded/restored after the splash duration, clear immediately
     const onVisibility = () => {
       if (!document.hidden && performance.now() - start >= ROUTE_DURATION_MS) {
         finish();
@@ -118,91 +123,197 @@ export const JourneyLoader: React.FC = () => {
 
   if (phase === 'done') return null;
 
-  const activeIdx = Math.min(STOPS.length - 1, Math.floor(progress * (STOPS.length - 0.01)));
-  const fillPct = Math.max(0, Math.min(100, progress * 100));
+  const isLeaving = phase === 'leaving';
+  const clamped = Math.max(0, Math.min(1, progress));
+  const strokeOffset = RING_CIRCUMFERENCE * (1 - clamped);
+  const activeIdx = Math.min(STOPS.length - 1, Math.floor(clamped * (STOPS.length - 0.001)));
+  const percent = String(Math.round(clamped * 100)).padStart(2, '0');
 
   return (
     <div
-      className={`fixed inset-0 z-[200] flex items-center justify-center overflow-hidden px-5 bg-[radial-gradient(ellipse_75%_55%_at_50%_42%,rgba(46,138,97,0.32),transparent_70%),linear-gradient(180deg,#133d2b_0%,#09130f_100%)] transition-opacity duration-300 ${
-        phase === 'leaving' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      className={`fixed inset-0 z-[200] flex flex-col justify-between overflow-hidden bg-[#07140e] text-white transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isLeaving ? 'opacity-0 pointer-events-none scale-[1.015]' : 'opacity-100 scale-100'
       }`}
       aria-busy={phase === 'active'}
       role="status"
       aria-live="polite"
     >
-      <div className="relative w-full max-w-lg text-center space-y-6">
-        <div className="space-y-3">
-          <img
-            src="/logo.png"
-            alt="St. Teresa Gatura Girls Senior School"
-            width={72}
-            height={84}
-            className="h-16 sm:h-20 w-auto mx-auto drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+      {/* Layered atmospheric lighting (zero cloth/plaid) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_48%_at_50%_46%,rgba(34,118,82,0.28)_0%,rgba(13,52,36,0.14)_45%,transparent_76%),linear-gradient(180deg,#0b2218_0%,#07140e_52%,#050d09_100%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="splash-glow pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[28rem] w-[28rem] rounded-full bg-[radial-gradient(circle,rgba(220,176,74,0.14)_0%,transparent_66%)]"
+      />
+
+      {/* Subtle architectural concentric rings */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 800 800"
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(92vw,760px)] h-[min(92vw,760px)] opacity-40"
+      >
+        <circle cx="400" cy="400" r="340" fill="none" stroke="rgba(236,206,124,0.09)" strokeWidth="0.75" />
+        <g className="splash-orbit" style={{ transformOrigin: '400px 400px' }}>
+          <circle
+            cx="400"
+            cy="400"
+            r="268"
+            fill="none"
+            stroke="rgba(236,206,124,0.14)"
+            strokeWidth="0.75"
+            strokeDasharray="2 10"
           />
-          <div className="space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#ecce7c]">
-              Gatanga Sub-County · Murang&apos;a
-            </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white tracking-tight">
-              St. Teresa Gatura Girls
-            </h1>
+        </g>
+        <g className="splash-orbit-rev" style={{ transformOrigin: '400px 400px' }}>
+          <circle
+            cx="400"
+            cy="400"
+            r="196"
+            fill="none"
+            stroke="rgba(255,255,255,0.07)"
+            strokeWidth="0.75"
+            strokeDasharray="80 420"
+          />
+        </g>
+      </svg>
+
+      {/* Top editorial metadata bar */}
+      <div className="relative z-10 flex items-center justify-between px-6 sm:px-10 pt-6 sm:pt-8 text-[10px] font-semibold uppercase tracking-[0.26em] text-[#e7d6a5]/75">
+        <span>Est. 1976</span>
+        <span className="hidden sm:inline text-white/45">Catholic Diocese of Murang&apos;a</span>
+        <span>Gatanga · Kenya</span>
+      </div>
+
+      {/* Center hero lockup */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center -mt-4">
+        {/* Precision crest medallion with smooth circular progress arc */}
+        <div className="splash-rise relative flex items-center justify-center w-36 h-36 sm:w-40 sm:h-40 mb-7">
+          {/* Outer faint hairline halo */}
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full border border-white/10 bg-white/[0.02] backdrop-blur-xs"
+          />
+          {/* SVG progress ring */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 140 140"
+            className="absolute inset-0 w-full h-full -rotate-90"
+          >
+            <defs>
+              <linearGradient id="splash-gold-arc" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#c5942d" />
+                <stop offset="55%" stopColor="#f3dfa4" />
+                <stop offset="100%" stopColor="#d9aa43" />
+              </linearGradient>
+            </defs>
+            <circle
+              cx="70"
+              cy="70"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="rgba(255,255,255,0.09)"
+              strokeWidth="1.25"
+            />
+            <circle
+              cx="70"
+              cy="70"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="url(#splash-gold-arc)"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={strokeOffset}
+            />
+          </svg>
+          {/* Inner subtle ring & school crest */}
+          <div className="relative flex items-center justify-center w-24 h-24 sm:w-[6.75rem] sm:h-[6.75rem] rounded-full bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.12),rgba(255,255,255,0.02)_72%)] ring-1 ring-white/12">
+            <img
+              src="/logo.png"
+              alt="St. Teresa Gatura Girls Senior School crest"
+              width={72}
+              height={84}
+              className="h-16 sm:h-[4.65rem] w-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.55)]"
+            />
           </div>
         </div>
 
-        {/* Sleek 5-stop route line */}
-        <div className="pt-2 pb-1">
-          <div className="relative mx-3 sm:mx-5">
-            {/* Base track */}
-            <div className="h-[3px] w-full rounded-full bg-white/15" />
-            {/* Animated gold route line */}
-            <div
-              className="absolute top-0 left-0 h-[3px] rounded-full bg-gradient-to-r from-[#d4a843] via-[#f6e5b4] to-[#ecce7c] transition-[width] duration-100 ease-linear"
-              style={{ width: `${fillPct}%` }}
-            />
-            {/* Moving pin marker */}
-            <div
-              className="absolute -top-3.5 -translate-x-1/2 text-[#f6e5b4] drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] transition-[left] duration-100 ease-linear"
-              style={{ left: `${fillPct}%` }}
-              aria-hidden="true"
-            >
-              <MapPin className="w-4 h-4 fill-[#ecce7c] text-[#0d2c1e]" />
-            </div>
+        {/* Eyebrow with flanking hairlines */}
+        <div
+          className="splash-rise flex items-center gap-3 mb-3.5 text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-[0.3em] text-[#ecce7c]/90"
+          style={{ animationDelay: '70ms' }}
+        >
+          <span aria-hidden="true" className="h-px w-6 sm:w-8 bg-gradient-to-r from-transparent to-[#ecce7c]/70" />
+          <span>Senior School</span>
+          <span aria-hidden="true" className="h-px w-6 sm:w-8 bg-gradient-to-l from-transparent to-[#ecce7c]/70" />
+        </div>
 
-            {/* Stop nodes & labels */}
-            <div className="absolute -top-[4.5px] inset-x-0 flex justify-between">
-              {STOPS.map((stop, idx) => {
-                const reached = idx <= activeIdx;
-                const current = idx === activeIdx;
-                return (
-                  <div key={stop} className="relative flex flex-col items-center">
+        {/* Display wordmark */}
+        <h1
+          className="splash-rise font-display text-[1.9rem] sm:text-4xl lg:text-[2.65rem] font-medium tracking-[-0.02em] leading-[1.1] text-[#f8f5ee]"
+          style={{ animationDelay: '130ms' }}
+        >
+          St. Teresa Gatura Girls
+        </h1>
+
+        <p
+          className="splash-rise mt-2.5 text-xs sm:text-[13px] font-light tracking-[0.06em] text-white/65"
+          style={{ animationDelay: '190ms' }}
+        >
+          Invest in Knowledge · Faith, Discipline &amp; Excellence
+        </p>
+
+        {/* Minimal hairline route indicator */}
+        <div
+          className="splash-rise w-full max-w-md mt-10 space-y-3.5"
+          style={{ animationDelay: '240ms' }}
+        >
+          <div className="relative h-px w-full bg-white/12 overflow-hidden">
+            <div
+              className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#b88928] via-[#f6e4b2] to-[#dcb04a]"
+              style={{ width: `${clamped * 100}%` }}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[10px] sm:text-[11px] font-medium tracking-[0.14em] uppercase">
+            {STOPS.map((stop, idx) => {
+              const isCurrent = idx === activeIdx;
+              const isReached = idx < activeIdx;
+              return (
+                <React.Fragment key={stop}>
+                  {idx > 0 && (
                     <span
-                      className={`h-3 w-3 rounded-full border-2 transition-all duration-200 ${
-                        reached
-                          ? 'bg-[#ecce7c] border-[#fff6d6] scale-110 shadow-[0_0_10px_rgba(236,206,124,0.65)]'
-                          : 'bg-[#123c2a] border-[#ecce7c]/50'
+                      aria-hidden="true"
+                      className={`h-[3px] w-[3px] rounded-full transition-colors duration-300 ${
+                        idx <= activeIdx ? 'bg-[#ecce7c]' : 'bg-white/20'
                       }`}
                     />
-                    <span
-                      className={`mt-2.5 text-[10px] sm:text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${
-                        current
-                          ? 'text-[#fff6d6]'
-                          : reached
-                          ? 'text-[#ecce7c]'
-                          : 'text-white/45'
-                      }`}
-                    >
-                      {stop}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+                  )}
+                  <span
+                    className={`transition-colors duration-300 ${
+                      isCurrent
+                        ? 'text-[#fff6dc] font-semibold'
+                        : isReached
+                        ? 'text-[#ecce7c]/80'
+                        : 'text-white/35'
+                    }`}
+                  >
+                    {stop}
+                  </span>
+                </React.Fragment>
+              );
+            })}
           </div>
-
-          <p className="mt-10 text-xs text-white/75">
-            Via Blue Post &middot; TKN Travellers matatu from Thika Naivas
-          </p>
         </div>
+      </div>
+
+      {/* Quiet bottom bar */}
+      <div className="relative z-10 flex items-center justify-between px-6 sm:px-10 pb-6 sm:pb-8 text-[10.5px] text-white/60">
+        <span className="font-mono tabular-nums tracking-[0.18em] text-[#ecce7c]/85">
+          {percent}%
+        </span>
 
         <button
           type="button"
@@ -214,9 +325,10 @@ export const JourneyLoader: React.FC = () => {
               setPhase('done');
             }
           }}
-          className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 hover:bg-white/15 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/80 hover:text-white transition-colors"
+          className="group inline-flex items-center gap-1.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-white/75 hover:text-[#fff6dc] transition-colors"
         >
-          Skip
+          <span>Enter</span>
+          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
         </button>
       </div>
     </div>
